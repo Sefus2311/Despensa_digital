@@ -1,0 +1,35 @@
+{
+  "schema": "receipt_interpretation_v1",
+  "schema_version": "1.1",
+  "receipt": { "supermarket": "SUPER EJEMPLO", "purchase_date": "2026-10-01", "total": 5 },
+  "lines": [
+    {
+      "line_number": 1,
+      "raw_text": "REFRESCO EJEMPLO 2 ud 5,00 10,00",
+      "product_name": "Refresco de ejemplo",
+      "category": "BEBIDAS",
+      "purchase_quantity": 1,
+      "unit": "ud.",
+      "unit_price": 5,
+      "total_price": 5
+    }
+  ],
+  "voided_lines": [
+    {
+      "raw_text": "REFRESCO EJEMPLO 1 ud 5,00 -5,00",
+      "original_raw_text": "REFRESCO EJEMPLO 2 ud 5,00 10,00",
+      "quantity": 1,
+      "charged_amount": 10,
+      "voided_amount": 5,
+      "remaining_line_number": 1
+    },
+    {
+      "raw_text": "ZUMO EJEMPLO 1 ud 0,95 -0,95",
+      "original_raw_text": "ZUMO EJEMPLO 1 ud 0,95 0,95",
+      "quantity": 1,
+      "charged_amount": 0.95,
+      "voided_amount": 0.95,
+      "remaining_line_number": null
+    }
+  ]
+}

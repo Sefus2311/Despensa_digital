@@ -9,6 +9,13 @@ export const RECEIPT_IMPORT_SUPPORTED_MAJOR = 1;
 export const RECEIPT_IMPORT_MAX_BYTES = 1_000_000;
 export const RECEIPT_IMPORT_MAX_LINES = 500;
 
+/**
+ * "import" (por defecto): reglas del importador real. "lab": solo para
+ * reconcile.ts; deja la conciliación económica a ese módulo y admite kg, litros
+ * y tickets de devolución. Ningún flujo de la app debe usar "lab".
+ */
+export type ReceiptValidationMode = "import" | "lab";
+
 export interface ReceiptImportSource {
   channel: string | null;
   provider: string | null;

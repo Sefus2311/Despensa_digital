@@ -7,3 +7,6 @@ node_modules/
 .DS_Store
 tsconfig.tsbuildinfo
 supabase/.temp/
+
+# Tickets reales del laboratorio: pueden contener datos personales
+lab/tickets/

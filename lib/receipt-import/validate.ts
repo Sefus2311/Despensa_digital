@@ -14,6 +14,7 @@ import {
   type ReceiptImportParseResult,
   type ReceiptImportTax,
   type ReceiptImportV1,
+  type ReceiptValidationMode,
 } from "./types";
 
 const MAX_REPORTED_ISSUES = 20;
@@ -93,7 +94,12 @@ export function parseReceiptImportJson(text: string): ReceiptImportParseResult {
   return validateReceiptImport(parsed.value);
 }
 
-function validateLine(raw: unknown, index: number, issues: ReceiptImportIssue[]): ReceiptImportLine | null {
+function validateLine(
+  raw: unknown,
+  index: number,
+  issues: ReceiptImportIssue[],
+  mode: ReceiptValidationMode
+): ReceiptImportLine | null {
   const path = `lines[${index}]`;
   if (!isRecord(raw)) {
     issues.push({ path, message: `Línea ${index + 1}: formato no válido.` });
@@ -139,6 +145,8 @@ function validateLine(raw: unknown, index: number, issues: ReceiptImportIssue[])
   let unit = "";
   if (typeof raw.unit !== "string" || raw.unit.trim() === "") {
     fail("unit", "falta la unidad (unit).");
+  } else if (mode === "lab" && /^(kg|l)$/i.test(raw.unit.trim())) {
+    unit = raw.unit.trim().toLowerCase();
   } else if (isInventoryItem && normalizeStandardUnit(raw.unit) === null) {
     fail("unit", `la unidad «${raw.unit}» no es válida para inventario (usa ud., gr. o ml.).`);
   } else {
@@ -208,7 +216,10 @@ function normalizeTaxes(raw: unknown): ReceiptImportTax[] {
  * contrato normalizado o la lista de problemas (en español, para el usuario).
  * No se fía de `validation.totals_match` ni del `status`/`home_id` del fichero.
  */
-export function validateReceiptImport(input: unknown): ReceiptImportParseResult {
+export function validateReceiptImport(
+  input: unknown,
+  { mode = "import" }: { mode?: ReceiptValidationMode } = {}
+): ReceiptImportParseResult {
   if (!isRecord(input)) {
     return { ok: false, issues: [{ path: "", message: "El formato del ticket no es compatible." }] };
   }
@@ -268,7 +279,9 @@ export function validateReceiptImport(input: unknown): ReceiptImportParseResult 
   if (!Array.isArray(input.lines)) {
     issues.push({ path: "lines", message: "Falta la lista de productos («lines»)." });
   } else if (input.lines.length === 0) {
-    issues.push({ path: "lines", message: "El ticket no contiene productos." });
+    // Un ticket solo de devolución no tiene productos comprados (solo en laboratorio).
+    const onlyReturns = mode === "lab" && Array.isArray(input.returns) && input.returns.length > 0;
+    if (!onlyReturns) issues.push({ path: "lines", message: "El ticket no contiene productos." });
   } else if (input.lines.length > RECEIPT_IMPORT_MAX_LINES) {
     issues.push({ path: "lines", message: `El ticket tiene demasiadas líneas (máximo ${RECEIPT_IMPORT_MAX_LINES}).` });
   }
@@ -289,7 +302,7 @@ export function validateReceiptImport(input: unknown): ReceiptImportParseResult 
       });
     }
 
-    if (isFiniteNumber(receiptRaw.total) && receiptRaw.total >= 0) {
+    if (isFiniteNumber(receiptRaw.total) && (receiptRaw.total >= 0 || mode === "lab")) {
       total = receiptRaw.total;
     } else {
       issues.push({
@@ -304,7 +317,7 @@ export function validateReceiptImport(input: unknown): ReceiptImportParseResult 
     Array.isArray(input.lines) && input.lines.length > 0 && input.lines.length <= RECEIPT_IMPORT_MAX_LINES;
   if (allLinesValid) {
     (input.lines as unknown[]).forEach((rawLine, index) => {
-      const line = validateLine(rawLine, index, issues);
+      const line = validateLine(rawLine, index, issues, mode);
       if (line) lines.push(line);
       else allLinesValid = false;
     });
@@ -314,7 +327,7 @@ export function validateReceiptImport(input: unknown): ReceiptImportParseResult 
   let calculatedCents: number | null = null;
   if (allLinesValid && total !== null) {
     calculatedCents = lines.reduce((sum, line) => sum + toCents(line.total_price), 0);
-    if (calculatedCents !== toCents(total)) {
+    if (mode === "import" && calculatedCents !== toCents(total)) {
       issues.push({
         path: "receipt.total",
         message: `La suma de las líneas (${formatCents(calculatedCents)}) no coincide con el total del ticket (${formatCents(toCents(total))}).`,

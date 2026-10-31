@@ -1,0 +1,17 @@
+{
+  "schema": "receipt_interpretation_v1",
+  "schema_version": "1.1",
+  "receipt": { "supermarket": "SUPER EJEMPLO", "purchase_date": "2026-10-01", "total": 5.01 },
+  "lines": [
+    {
+      "line_number": 1,
+      "raw_text": "1 ARROZ EJEMPLO 5,00",
+      "product_name": "Arroz de ejemplo",
+      "category": "ALIMENTACIÓN",
+      "purchase_quantity": 1,
+      "unit": "ud.",
+      "total_price": 5
+    }
+  ],
+  "validation": { "calculated_lines_total": 5.01, "receipt_total": 5.01, "totals_match": true }
+}

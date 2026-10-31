@@ -1,0 +1,30 @@
+{
+  "schema": "receipt_interpretation_v1",
+  "schema_version": "1.1",
+  "receipt": { "supermarket": "SUPER EJEMPLO", "purchase_date": "2026-10-01", "total": 6.5 },
+  "lines": [
+    {
+      "line_number": 1,
+      "raw_text": "2 YOGUR EJEMPLO 3,00 6,00",
+      "product_name": "Yogur de ejemplo",
+      "category": "ALIMENTACIÓN",
+      "purchase_quantity": 2,
+      "unit": "ud.",
+      "unit_price": 3,
+      "gross_price": 6,
+      "line_discount": 1,
+      "discount_text": "2a UNIDAD -1,00",
+      "total_price": 5
+    },
+    {
+      "line_number": 2,
+      "raw_text": "1 PAN EJEMPLO 1,50",
+      "product_name": "Pan de ejemplo",
+      "category": "ALIMENTACIÓN",
+      "purchase_quantity": 1,
+      "unit": "ud.",
+      "unit_price": 1.5,
+      "total_price": 1.5
+    }
+  ]
+}

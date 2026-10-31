@@ -1,0 +1,27 @@
+{
+  "schema": "receipt_interpretation_v1",
+  "schema_version": "1.1",
+  "receipt": { "supermarket": "SUPER EJEMPLO", "purchase_date": "2026-10-01", "total": 3.8 },
+  "lines": [
+    {
+      "line_number": 1,
+      "raw_text": "1 ARROZ EJEMPLO 5,00",
+      "product_name": "Arroz de ejemplo",
+      "category": "ALIMENTACIÓN",
+      "purchase_quantity": 1,
+      "unit": "ud.",
+      "unit_price": 5,
+      "total_price": 5
+    }
+  ],
+  "returns": [
+    {
+      "raw_text": "DEVOLUCION LECHE EJEMPLO -1,20",
+      "product_name": "Leche de ejemplo",
+      "quantity": 1,
+      "unit": "ud.",
+      "amount": 1.2,
+      "original_receipt_number": null
+    }
+  ]
+}
