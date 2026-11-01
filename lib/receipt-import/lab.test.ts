@@ -1,6 +1,6 @@
-// Laboratorio de tickets (ver lab/README.md). Solo lee ficheros locales y escribe
-// result.json en lab/tickets/, excluido de Git. Sin tickets reales, ese bloque se omite.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// Laboratorio de tickets (ver lab/README.md). Solo lee ficheros locales, sin escribir
+// nada. Sin tickets reales, ese bloque se omite.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { interpretTicket } from "../ticket-ai/interpret";
@@ -44,21 +44,9 @@ describe.skipIf(tickets.length === 0)("laboratorio: tickets reales", () => {
     const dir = path.join(ticketsDir, name);
     const json = JSON.parse(readFileSync(path.join(dir, "reference.json"), "utf-8"));
     const result = reconcileReceipt(json);
-    writeFileSync(
-      path.join(dir, "result.json"),
-      JSON.stringify(
-        {
-          status: result.status,
-          totals: result.totals,
-          findings: result.findings,
-          // Solo informativo: se valida con las reglas del importador, sin importar nada.
-          current_importer_accepts: validateReceiptImport(json).ok,
-        },
-        null,
-        2
-      )
-    );
     expect(result.findings.filter((f) => f.severity === "error")).toEqual([]);
+    // Solo informativo: se valida con las reglas del importador, sin importar nada.
+    expect(validateReceiptImport(json).ok).toBe(true);
   });
 
   // Con el PDF real y un proveedor simulado que devuelve el JSON de referencia:

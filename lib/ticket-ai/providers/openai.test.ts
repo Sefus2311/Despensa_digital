@@ -300,7 +300,7 @@ describe("coste", () => {
   });
 
   it("la reserva cubre el peor caso de contexto corto", () => {
-    expect(openAICallReserveUsd("gpt-6-luna")).toBeCloseTo(0.0352, 6);
+    expect(openAICallReserveUsd("gpt-6-luna")).toBeCloseTo(0.0432, 6);
   });
 });
 

@@ -10,3 +10,7 @@ supabase/.temp/
 
 # Tickets reales del laboratorio: pueden contener datos personales
 lab/tickets/
+
+# Colección del laboratorio y sus resultados: datos personales
+lab/**/*.pdf
+MD_LAB_*

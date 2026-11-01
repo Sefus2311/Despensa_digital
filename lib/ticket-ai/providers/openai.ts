@@ -7,7 +7,7 @@ import { TicketAIError, type TicketAIExtraction, type TicketAIInput, type Ticket
 const RESPONSES_URL = "https://api.openai.com/v1/responses";
 
 /** Tope de salida: también acota el coste máximo de cada llamada. */
-export const OPENAI_MAX_OUTPUT_TOKENS = 16_000;
+export const OPENAI_MAX_OUTPUT_TOKENS = 32_000;
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
