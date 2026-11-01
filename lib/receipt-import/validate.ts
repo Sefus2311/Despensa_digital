@@ -295,6 +295,9 @@ export function validateReceiptImport(
 
     if (isRealIsoDate(receiptRaw.purchase_date)) {
       purchaseDate = receiptRaw.purchase_date;
+    } else if (mode === "lab" && receiptRaw.purchase_date === null) {
+      // Ticket sin fecha legible: la concilia reconcile.ts y la indicará el usuario.
+      purchaseDate = "";
     } else {
       issues.push({
         path: "receipt.purchase_date",

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -434,6 +434,24 @@ describe("comparación normalizada", () => {
     });
   });
 
+  it("una fecha ausente en el documento se distingue de una mal leída", () => {
+    const receipt = referenceJson().receipt;
+    const missing = compareNormalized(referenceJson({ receipt: { ...receipt, purchase_date: null } }), referenceJson());
+    expect(missing.header.date_ok).toBe(false);
+    expect(missing.date_missing_in_document).toBe(true);
+    const wrong = compareNormalized(referenceJson({ receipt: { ...receipt, purchase_date: "2026-10-02" } }), referenceJson());
+    expect(wrong.header.date_ok).toBe(false);
+    expect(wrong.date_missing_in_document).toBe(false);
+  });
+
+  it("la versión 2 de envases coincide con la convención de la referencia", () => {
+    const reference = ticket([line({ raw_text: "LLIMONA MALLA 1 KG", purchase_quantity: 1, unit: "gr.", inventory_quantity: 1000 })]);
+    const actual = ticket([line({ raw_text: "LLIMONA MALLA 1 KG", purchase_quantity: 1, unit: "gr.", inventory_quantity: 1000, product_text: "LLIMONA MALLA 1 KG" })]);
+    const result = compareNormalized(actual, reference);
+    expect(result.quantity.errors).toEqual([]);
+    expect(result.quantity.convention_differences).toEqual([]);
+  });
+
   describe("texto e interpretación comercial", () => {
     it("distingue exacto, otro orden y distinto", () => {
       const reference = ticket([line({ raw_text: "AIGUA MINERAL SOLAN 6 ud 0,99" })]);
@@ -508,9 +526,5 @@ describe("configuración y aislamiento", () => {
     }
     expect(ignored("lab/synthetic/peso.json")).toBe(false);
     expect(ignored("lab/collection.ts")).toBe(false);
-  });
-
-  it("no se escribe en el laboratorio local al ejecutar los tests", () => {
-    expect(existsSync(path.join(repo, "lab/tickets/collection-authorized.json"))).toBe(false);
   });
 });

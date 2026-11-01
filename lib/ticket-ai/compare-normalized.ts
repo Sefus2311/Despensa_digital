@@ -22,6 +22,8 @@ export interface NormalizedComparison {
     receipt_number_ok: boolean;
     time_ok: boolean;
   };
+  /** La IA indica que el ticket no muestra la fecha: no es lo mismo que leerla mal. */
+  date_missing_in_document: boolean;
   lines: {
     expected: number;
     found: number;
@@ -175,6 +177,7 @@ export function compareNormalized(actualInput: unknown, referenceInput: unknown)
       receipt_number_ok: sameNullable(actualReceipt.receipt_number, referenceReceipt.receipt_number),
       time_ok: sameNullable(actualReceipt.purchase_time, referenceReceipt.purchase_time),
     },
+    date_missing_in_document: actualReceipt.purchase_date === null,
     lines: {
       expected: expectedLines.length,
       found: actualLines.length,

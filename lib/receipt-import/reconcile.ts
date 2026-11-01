@@ -91,9 +91,10 @@ const PAYMENT_TYPES: readonly string[] = ["gift_card", "voucher"];
 const BASIS_DIVISOR: Record<string, Partial<Record<PriceBasis, number>>> = {
   "ud.": { "ud.": 1 },
   kg: { kg: 1 },
-  "gr.": { kg: 1000 },
+  // Con precio por unidad, la cantidad son envases aunque se midan en gr. o ml.
+  "gr.": { kg: 1000, "ud.": 1 },
   l: { l: 1 },
-  "ml.": { l: 1000 },
+  "ml.": { l: 1000, "ud.": 1 },
 };
 
 type Rec = Record<string, unknown>;
@@ -532,7 +533,14 @@ export function reconcileReceipt(
     });
   }
 
-  if (data.receipt.purchase_date > today) {
+  if (data.receipt.purchase_date === "") {
+    add({
+      code: "DATE_MISSING",
+      severity: "warning",
+      path: "receipt.purchase_date",
+      message: "El ticket no muestra una fecha legible: hay que pedírsela al usuario.",
+    });
+  } else if (data.receipt.purchase_date > today) {
     add({
       code: "DATE_IN_FUTURE",
       severity: "warning",

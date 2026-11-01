@@ -26,6 +26,8 @@ Los campos 1.0 no cambian de nombre, tipo ni significado.
 |---|---|---|
 | Supermercado | `receipt.supermarket` | Obligatorio; se guarda en MAYÚSCULAS |
 | Fecha | `receipt.purchase_date` | Obligatoria, fecha real; futura = aviso |
+| Fecha ausente (solo laboratorio) | `receipt.purchase_date: null` | El ticket no la muestra: `needs_review` y se pide al usuario. El importador real sigue rechazándola |
+| Texto sin precio (1.1) | `lines[].product_text` | Descripción impresa, sin cantidad ni importes. Pensado como clave estable; aún no se usa ni se guarda |
 | Nº de ticket | `receipt.receipt_number` | Opcional; se usa para detectar duplicados |
 | Producto | `product_name` | Obligatorio; interpretado |
 | Texto original | `raw_text` | Obligatorio; literal, sin retocar |

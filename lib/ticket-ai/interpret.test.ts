@@ -40,6 +40,15 @@ describe("interpretTicket: flujo completo sin red", () => {
     expect(result.reconciliation?.status).toBe("needs_review");
   });
 
+  it("un ticket sin fecha legible queda listo para revisar, pidiendo la fecha", async () => {
+    const json = syntheticJson("peso.json");
+    json.receipt.purchase_date = null;
+    const result = await interpretTicket({ file: PDF, provider: createMockTicketProvider(() => json) });
+    expect(result.outcome).toBe("ready_for_review");
+    expect(result.reconciliation?.status).toBe("needs_review");
+    expect(result.reconciliation?.findings.map((f) => f.code)).toContain("DATE_MISSING");
+  });
+
   it("el proveedor recibe el PDF y la versión del contrato", async () => {
     const extract = vi.fn(() => syntheticJson("peso.json"));
     await interpretTicket({ file: PDF, provider: createMockTicketProvider(extract) });

@@ -331,6 +331,15 @@ describe("cantidad × precio y productos al peso", () => {
     expect(codes(result)).toContain("E2_NOT_COMPARABLE");
   });
 
+  it("envase con peso y precio por unidad: cantidad × precio se comprueba", () => {
+    const fields = { purchase_quantity: 2, unit: "gr.", inventory_quantity: 320, price_basis: "ud." };
+    const ok = reconcile(ticket([line({ ...fields, unit_price: 1.6, total_price: 3.2 })], 3.2));
+    expect(ok.status).toBe("consistent");
+    expect(codes(ok)).not.toContain("E2_NOT_COMPARABLE");
+    const mal = reconcile(ticket([line({ ...fields, unit_price: 1.6, total_price: 5 })], 5));
+    expect(codes(mal)).toContain("E2_LINE_AMOUNT");
+  });
+
   it("rechaza una base de precio desconocida", () => {
     expect(reconcile(ticket([line({ unit_price: 5, price_basis: "docena" })], 5)).status).toBe("invalid");
   });
@@ -378,6 +387,30 @@ describe("datos incompletos y errores claros", () => {
 
   it("sigue rechazando la casa en el fichero", () => {
     expect(reconcile({ ...ticket([line()], 5), home_id: "otra-casa" }).status).toBe("invalid");
+  });
+
+  it("sin fecha legible: pide revisión y sigue comprobando los importes", () => {
+    const sinFecha = ticket([line()], 5, { receipt: { purchase_date: null } });
+    const result = reconcile(sinFecha);
+    expect(result.status).toBe("needs_review");
+    expect(codes(result)).toContain("DATE_MISSING");
+    expect(result.totals?.expected_total_cents).toBe(500);
+
+    const descuadre = ticket([line()], 6, { receipt: { purchase_date: null } });
+    expect(reconcile(descuadre).status).toBe("invalid");
+  });
+
+  it("el importador real sigue exigiendo la fecha", () => {
+    const sinFecha = ticket([line()], 5, { receipt: { purchase_date: null } });
+    const result = validateReceiptImport(sinFecha);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues[0].message).toMatch(/fecha de compra no es válida/);
+  });
+
+  it("una fecha mal formada sigue siendo un error, también en laboratorio", () => {
+    for (const purchase_date of ["", "31/10/2026", "2026-02-31"]) {
+      expect(reconcile(ticket([line()], 5, { receipt: { purchase_date } })).status).toBe("invalid");
+    }
   });
 
   it("avisa de una fecha futura", () => {
