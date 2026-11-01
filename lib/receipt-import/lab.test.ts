@@ -3,6 +3,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { interpretTicket } from "../ticket-ai/interpret";
+import { createMockTicketProvider } from "../ticket-ai/mock-provider";
 import { reconcileReceipt, type ReconcileStatus } from "./reconcile";
 import { validateReceiptImport } from "./validate";
 
@@ -57,6 +59,21 @@ describe.skipIf(tickets.length === 0)("laboratorio: tickets reales", () => {
       )
     );
     expect(result.findings.filter((f) => f.severity === "error")).toEqual([]);
+  });
+
+  // Con el PDF real y un proveedor simulado que devuelve el JSON de referencia:
+  // prueba el recorrido del motor, no la calidad de ninguna IA.
+  it.each(tickets)("%s recorre el motor con el PDF real", async (name) => {
+    const dir = path.join(ticketsDir, name);
+    const pdfName = readdirSync(dir).find((file) => file.toLowerCase().endsWith(".pdf"));
+    expect(pdfName).toBeDefined();
+    const reference = JSON.parse(readFileSync(path.join(dir, "reference.json"), "utf-8"));
+    const result = await interpretTicket({
+      file: { name: pdfName!, type: "application/pdf", bytes: new Uint8Array(readFileSync(path.join(dir, pdfName!))) },
+      provider: createMockTicketProvider(() => reference),
+    });
+    expect(result.outcome).toBe("ready_for_review");
+    expect(result.run.document_hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it.each(tickets)("%s: alterar un importe en 1 céntimo se detecta", (name) => {
