@@ -186,6 +186,12 @@ delegate/admin) ni a `raw_name`/`interpreter_proposals` (deliberado, ver esa mig
 `interpreter_proposals.proposed_canonical_name` (pantallas de validar/conflictos,
 solo propuestas `pending`/`conflict`), cada una con su propio trigger.
 
+### Interpretación de tickets con IA (sin conectar a la app)
+`docs/RECEIPT_CONTRACT.md`: contrato 1.1 y reglas económicas (`lib/receipt-import/reconcile.ts`).
+`docs/TICKET_AI_ARCHITECTURE.md`: motor independiente del proveedor (`lib/ticket-ai/`). `lab/`: laboratorio
+local; `lab/tickets/` contiene tickets reales y nunca debe subirse a Git. Ningún flujo de `app/` usa todavía
+nada de esto: el importador real sigue siendo `validate.ts` → `persist.ts`.
+
 ### Recipes flow (Fase 1)
 `recetas` / `receta_ingredientes` / `receta_pasos` / `shopping_list_items`
 (`supabase/migrations/0015_recetas.sql`) — see `docs/RECIPES_ARCHITECTURE.md` for the full model. Key
