@@ -1,6 +1,13 @@
+import type { ProductCategory } from "@/lib/constants/product-categories";
 import type { createClient } from "@/lib/supabase/server";
-import type { DictionaryEntry, DictionarySummary } from "@/lib/types/database";
+import type { DictionaryEntry, DictionarySummary, InterpreterProposal } from "@/lib/types/database";
 import type { AliasEditInput } from "./validation";
+import {
+  conflictKey,
+  describeConflictCause,
+  pickConflictReference,
+  type ConflictReference,
+} from "./conflicts";
 import { DICTIONARY_PAGE_SIZE, type DictionarySearchParams } from "./dictionary";
 
 // Único punto de escritura/lectura Supabase para la gestión de un alias del
@@ -46,6 +53,87 @@ export async function updateAliasActive(
   active: boolean
 ) {
   return supabase.rpc("update_product_alias", { p_id: aliasId, p_active: active });
+}
+
+// ----------------------------------------------------------------------------
+// Conflictos: lo ya aprobado con lo que chocan las propuestas en conflicto.
+// ----------------------------------------------------------------------------
+
+interface ApprovedAliasRow {
+  retailer: string;
+  normalized_raw_name: string;
+  times_confirmed: number;
+  retailer_products: {
+    brand: string | null;
+    package_quantity: number | null;
+    package_unit: string | null;
+    canonical_products: { canonical_name: string; category: ProductCategory };
+  };
+}
+
+/**
+ * Alias aprobados y activos de las claves de esas propuestas, por conflictKey.
+ * Mismos filtros que submit_interpreter_proposal al detectar el conflicto. Sin
+ * propuestas no consulta nada.
+ */
+export async function loadApprovedReferences(
+  supabase: SupabaseServerClient,
+  proposals: InterpreterProposal[]
+): Promise<Map<string, ConflictReference>> {
+  const approvedByKey = new Map<string, ConflictReference>();
+  if (proposals.length === 0) return approvedByKey;
+
+  const { data } = await supabase
+    .from("product_aliases")
+    .select(
+      "retailer, normalized_raw_name, times_confirmed, retailer_products(brand, package_quantity, package_unit, canonical_products(canonical_name, category))"
+    )
+    .in("retailer", [...new Set(proposals.map((p) => p.retailer))])
+    .in("normalized_raw_name", [...new Set(proposals.map((p) => p.normalized_raw_name))])
+    .eq("active", true)
+    .is("deleted_at", null);
+
+  for (const alias of (data ?? []) as unknown as ApprovedAliasRow[]) {
+    const product = alias.retailer_products;
+    approvedByKey.set(conflictKey(alias), {
+      kind: "approved",
+      name: product.canonical_products.canonical_name,
+      category: product.canonical_products.category,
+      brand: product.brand,
+      packageQuantity: product.package_quantity,
+      packageUnit: product.package_unit,
+      timesConfirmed: alias.times_confirmed,
+    });
+  }
+  return approvedByKey;
+}
+
+/**
+ * Causa de cada propuesta en conflicto de la lista, por id. Las candidatas de
+ * un mismo grupo se buscan en la propia lista. Solo consulta lo aprobado si
+ * hay algún conflicto.
+ */
+export async function loadConflictCauses(
+  supabase: SupabaseServerClient,
+  proposals: InterpreterProposal[]
+): Promise<Map<string, string>> {
+  const conflicts = proposals.filter((p) => p.status === "conflict");
+  const approvedByKey = await loadApprovedReferences(supabase, conflicts);
+
+  const groups = new Map<string, InterpreterProposal[]>();
+  for (const p of conflicts) {
+    const group = groups.get(conflictKey(p)) ?? [];
+    group.push(p);
+    groups.set(conflictKey(p), group);
+  }
+
+  const causes = new Map<string, string>();
+  for (const p of conflicts) {
+    const key = conflictKey(p);
+    const reference = pickConflictReference(p, groups.get(key) ?? [p], approvedByKey.get(key) ?? null);
+    causes.set(p.id, describeConflictCause(reference, p));
+  }
+  return causes;
 }
 
 // ----------------------------------------------------------------------------

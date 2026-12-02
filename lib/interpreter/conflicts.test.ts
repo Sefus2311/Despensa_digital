@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InterpreterProposal } from "@/lib/types/database";
 import {
   compareWithReference,
+  describeConflictCause,
   diffWords,
   pickConflictReference,
   type ConflictReference,
@@ -129,5 +130,30 @@ describe("pickConflictReference", () => {
 
   it("sin aprobado ni otra candidata no hay referencia", () => {
     expect(pickConflictReference(a, [a], null)).toBeNull();
+  });
+});
+
+describe("describeConflictCause", () => {
+  it("contra lo aprobado, nombra cada campo distinto con ambos valores", () => {
+    expect(describeConflictCause(APPROVED, { ...PROPOSAL, proposed_brand: "Dulcesol" })).toBe(
+      "Causa del conflicto: no coincide con lo ya aprobado en producto (aprobado «Croissant de mantequilla (bolsa)», esta «Croissant de mantequilla»); marca (aprobado «Hacendado», esta «Dulcesol»)."
+    );
+  });
+
+  it("contra otra propuesta, lo indica así", () => {
+    const other: ConflictReference = { ...APPROVED, kind: "proposal", name: "Napolitana de chocolate" };
+    expect(describeConflictCause(other, PROPOSAL)).toBe(
+      "Causa del conflicto: no coincide con otra propuesta para el mismo texto en producto (la otra «Napolitana de chocolate», esta «Croissant de mantequilla»)."
+    );
+  });
+
+  it("sin diferencias, lo dice en vez de inventar una causa", () => {
+    expect(
+      describeConflictCause(APPROVED, { ...PROPOSAL, proposed_canonical_name: "Croissant de mantequilla (bolsa)" })
+    ).toBe("Causa del conflicto: no hay diferencias en producto, categoría ni marca con lo ya aprobado.");
+  });
+
+  it("sin referencia, explica que ya no queda con qué compararla", () => {
+    expect(describeConflictCause(null, PROPOSAL)).toMatch(/ya no queda otra interpretación/);
   });
 });

@@ -4,6 +4,7 @@ import { ProposalCard } from "@/components/admin/ProposalCard";
 import { InterpreterEstadoSelect } from "@/components/admin/InterpreterEstadoSelect";
 import { createClient } from "@/lib/supabase/server";
 import { sortPendingProposals } from "@/lib/interpreter/proposals";
+import { loadConflictCauses } from "@/lib/interpreter/repository";
 import { Select } from "@/components/ui";
 import {
   DEFAULT_PRODUCT_CATEGORY,
@@ -63,6 +64,7 @@ export default async function AdminInterpreterPage({
   // usa otra fuente de datos y otra tarjeta (ProposalCard) dentro de la misma
   // página, en vez de forzarlo al modelo de AliasRow.
   let proposals: InterpreterProposal[] = [];
+  let conflictCauses = new Map<string, string>();
   let aliases: AliasRowShape[] = [];
   let error: { message: string } | null = null;
 
@@ -74,7 +76,10 @@ export default async function AdminInterpreterPage({
       .limit(100);
     error = queryError;
 
-    proposals = sortPendingProposals((data ?? []) as InterpreterProposal[]).filter((p) => {
+    const allProposals = sortPendingProposals((data ?? []) as InterpreterProposal[]);
+    // Antes de filtrar: la otra candidata de un conflicto puede no pasar el filtro.
+    conflictCauses = await loadConflictCauses(supabase, allProposals);
+    proposals = allProposals.filter((p) => {
       if (
         q &&
         !p.raw_name.toLowerCase().includes(q) &&
@@ -203,7 +208,7 @@ export default async function AdminInterpreterPage({
             </Card>
           )}
           {proposals.map((p) => (
-            <ProposalCard key={p.id} proposal={p} />
+            <ProposalCard key={p.id} proposal={p} conflictCause={conflictCauses.get(p.id)} />
           ))}
         </div>
       ) : (

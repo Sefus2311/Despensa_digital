@@ -128,6 +128,43 @@ export function compareWithReference(
   ];
 }
 
+/** Clave de un conflicto: misma que usa submit_interpreter_proposal. */
+export function conflictKey(proposal: Pick<InterpreterProposal, "retailer" | "normalized_raw_name">): string {
+  return `${proposal.retailer}::${proposal.normalized_raw_name}`;
+}
+
+function joinSegments(segments: DiffSegment[]): string {
+  return segments.map((segment) => segment.text).join(" ");
+}
+
+/**
+ * Causa de un conflicto en una frase, para la tarjeta de /admin/interpreter/pending
+ * y la pestaña "Validar": con qué choca la propuesta y en qué campos.
+ */
+export function describeConflictCause(
+  reference: ConflictReference | null,
+  proposal: Pick<InterpreterProposal, "proposed_canonical_name" | "proposed_category" | "proposed_brand">
+): string {
+  if (!reference) {
+    return "Causa del conflicto: ya no queda otra interpretación con la que compararla (se rechazó o se desactivó).";
+  }
+
+  const approved = reference.kind === "approved";
+  const target = approved ? "lo ya aprobado" : "otra propuesta para el mismo texto";
+  const referenceLabel = approved ? "aprobado" : "la otra";
+  const differences = compareWithReference(reference, proposal)
+    .filter((field) => field.differs)
+    .map(
+      (field) =>
+        `${field.label.toLowerCase()} (${referenceLabel} «${joinSegments(field.reference) || "sin indicar"}», esta «${joinSegments(field.proposed)}»)`
+    );
+
+  if (differences.length === 0) {
+    return `Causa del conflicto: no hay diferencias en producto, categoría ni marca con ${target}.`;
+  }
+  return `Causa del conflicto: no coincide con ${target} en ${differences.join("; ")}.`;
+}
+
 /**
  * Referencia de cada propuesta de un grupo: lo aprobado si existe; si no, la
  * primera otra candidata del grupo. Null si no queda con qué comparar (p. ej.

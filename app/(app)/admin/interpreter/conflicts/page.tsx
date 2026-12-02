@@ -1,21 +1,9 @@
 import { Card } from "@/components/Card";
 import { ProposalCard } from "@/components/admin/ProposalCard";
-import type { ProductCategory } from "@/lib/constants/product-categories";
-import { pickConflictReference, type ConflictReference } from "@/lib/interpreter/conflicts";
+import { conflictKey, pickConflictReference } from "@/lib/interpreter/conflicts";
+import { loadApprovedReferences } from "@/lib/interpreter/repository";
 import { createClient } from "@/lib/supabase/server";
 import type { InterpreterProposal } from "@/lib/types/database";
-
-interface ApprovedAliasRow {
-  retailer: string;
-  normalized_raw_name: string;
-  times_confirmed: number;
-  retailer_products: {
-    brand: string | null;
-    package_quantity: number | null;
-    package_unit: string | null;
-    canonical_products: { canonical_name: string; category: ProductCategory };
-  };
-}
 
 // El acceso mínimo (delegate/admin) ya lo exige app/(app)/admin/layout.tsx.
 // Agrupa las propuestas en conflicto por clave (retailer + raw_name
@@ -34,41 +22,15 @@ export default async function AdminInterpreterConflictsPage() {
 
   const groups = new Map<string, InterpreterProposal[]>();
   for (const p of proposals) {
-    const key = `${p.retailer}::${p.normalized_raw_name}`;
+    const key = conflictKey(p);
     const group = groups.get(key) ?? [];
     group.push(p);
     groups.set(key, group);
   }
 
   // Lo ya aprobado para esas mismas claves: un conflicto de una sola propuesta
-  // es justo uno que contradice esto, y sin verlo no se puede decidir. Mismos
-  // filtros que submit_interpreter_proposal al detectarlo.
-  const { data: aliasData } =
-    proposals.length > 0
-      ? await supabase
-          .from("product_aliases")
-          .select(
-            "retailer, normalized_raw_name, times_confirmed, retailer_products(brand, package_quantity, package_unit, canonical_products(canonical_name, category))"
-          )
-          .in("retailer", [...new Set(proposals.map((p) => p.retailer))])
-          .in("normalized_raw_name", [...new Set(proposals.map((p) => p.normalized_raw_name))])
-          .eq("active", true)
-          .is("deleted_at", null)
-      : { data: [] };
-
-  const approvedByKey = new Map<string, ConflictReference>();
-  for (const alias of (aliasData ?? []) as unknown as ApprovedAliasRow[]) {
-    const product = alias.retailer_products;
-    approvedByKey.set(`${alias.retailer}::${alias.normalized_raw_name}`, {
-      kind: "approved",
-      name: product.canonical_products.canonical_name,
-      category: product.canonical_products.category,
-      brand: product.brand,
-      packageQuantity: product.package_quantity,
-      packageUnit: product.package_unit,
-      timesConfirmed: alias.times_confirmed,
-    });
-  }
+  // es justo uno que contradice esto, y sin verlo no se puede decidir.
+  const approvedByKey = await loadApprovedReferences(supabase, proposals);
 
   return (
     <div className="flex flex-col gap-4">

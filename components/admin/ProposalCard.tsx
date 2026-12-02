@@ -6,6 +6,7 @@ import { ConflictComparison } from "@/components/admin/ConflictComparison";
 import { Badge } from "@/components/ui/Badge";
 import { PRODUCT_CATEGORIES } from "@/lib/constants/product-categories";
 import type { ConflictReference } from "@/lib/interpreter/conflicts";
+import { describeConfirmationTarget } from "@/lib/interpreter/proposals";
 import { formatCategoryBrandLine } from "@/lib/pantry";
 import {
   approveProposalAction,
@@ -27,10 +28,13 @@ type Mode = "view" | "edit" | "reject";
 export function ProposalCard({
   proposal,
   reference,
+  conflictCause,
 }: {
   proposal: InterpreterProposal;
   /** Solo en /admin/interpreter/conflicts: con qué compararla, si hay algo. */
   reference?: ConflictReference | null;
+  /** Pendientes y "Validar": causa del conflicto (describeConflictCause). */
+  conflictCause?: string | null;
 }) {
   const [mode, setMode] = useState<Mode>("view");
   const [approveState, approveAction, approvePending] = useActionState<
@@ -151,6 +155,9 @@ export function ProposalCard({
         <span>{proposal.user_confirmations} confirmaciones</span>
         {proposal.user_conflicts > 0 && <span>{proposal.user_conflicts} conflictos</span>}
       </div>
+
+      <p className="text-[15px] text-[var(--color-danger-text)]">{describeConfirmationTarget(proposal)}</p>
+      {conflictCause && <p className="text-[15px] text-[var(--color-danger-text)]">{conflictCause}</p>}
 
       {mode === "view" && (
         <div className="flex gap-2">
