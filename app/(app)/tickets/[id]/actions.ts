@@ -162,9 +162,11 @@ export async function saveReceiptReview(
   // conflicto si otro usuario ha propuesto algo distinto para el mismo
   // (supermercado, texto). Es un intento best-effort: si falla, no debe
   // impedir guardar el ticket (el intérprete es auxiliar, no crítico).
+  // Las líneas marcadas «No es de despensa» no se envían: no hay producto que
+  // interpretar y solo generarían propuestas para rechazar.
   if (storeName) {
     await Promise.allSettled(
-      validItems.map((item) =>
+      validItems.filter((item) => item.isInventoryItem !== false).map((item) =>
         supabase.rpc("submit_interpreter_proposal", {
           p_retailer: storeName,
           p_raw_name: item.rawName.trim(),

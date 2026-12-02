@@ -360,6 +360,22 @@ export function ReviewForm({
             {item.notes && (
               <p className="text-[15px] text-[var(--color-muted)]">{item.notes}</p>
             )}
+            {/* Muestras, bolsas, envases...: cuentan en el gasto del ticket, pero
+                no entran en la despensa ni se envían al intérprete. */}
+            <label className="flex items-center gap-2 text-[15px]">
+              <input
+                type="checkbox"
+                checked={!item.isInventoryItem}
+                onChange={(e) => updateItem(index, { isInventoryItem: !e.target.checked })}
+                className="w-5 h-5 accent-[var(--color-primary)]"
+              />
+              No es de despensa
+            </label>
+            {!item.isInventoryItem && (
+              <p className="text-[15px] text-[var(--color-muted)]">
+                Cuenta en el gasto del ticket, pero no se añadirá a tu despensa.
+              </p>
+            )}
             {/* Ticket ya confirmado: sus líneas se corrigen, no se quitan; solo
                 se puede descartar una línea añadida en esta misma edición. */}
             {(!isEditing || index >= initialItems.length) && (
