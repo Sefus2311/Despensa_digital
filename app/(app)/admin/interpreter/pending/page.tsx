@@ -1,12 +1,12 @@
 import { ProposalCard } from "@/components/admin/ProposalCard";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserAndHome } from "@/lib/home";
 import { formatPendingProposalsHeading, sortPendingProposals } from "@/lib/interpreter/proposals";
-import { loadConflictCauses } from "@/lib/interpreter/repository";
+import { loadConflictCauses, loadProposalTicketIds } from "@/lib/interpreter/repository";
 import type { InterpreterProposal } from "@/lib/types/database";
 
 // El acceso mínimo (delegate/admin) ya lo exige app/(app)/admin/layout.tsx.
 export default async function AdminInterpreterPendingPage() {
-  const supabase = await createClient();
+  const { supabase, homeId } = await getCurrentUserAndHome();
   // `count` es el total real de pendientes, sin el límite de 100 de la lista.
   // Aprobar/rechazar revalidan esta ruta (revalidateInterpreterPaths), así que
   // la cifra se recalcula sola tras cada acción.
@@ -17,7 +17,10 @@ export default async function AdminInterpreterPendingPage() {
     .limit(100);
 
   const proposals = sortPendingProposals((data ?? []) as InterpreterProposal[]);
-  const conflictCauses = await loadConflictCauses(supabase, proposals);
+  const [conflictCauses, ticketIds] = await Promise.all([
+    loadConflictCauses(supabase, proposals),
+    loadProposalTicketIds(supabase, homeId, proposals),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -37,7 +40,9 @@ export default async function AdminInterpreterPendingPage() {
 
       <div className="flex flex-col gap-3">
         {proposals.map((p) => (
-          <ProposalCard key={p.id} proposal={p} conflictCause={conflictCauses.get(p.id)} />
+          <ProposalCard key={p.id} proposal={p} conflictCause={conflictCauses.get(p.id)}
+            ticketId={ticketIds.get(p.id)}
+          />
         ))}
       </div>
     </div>

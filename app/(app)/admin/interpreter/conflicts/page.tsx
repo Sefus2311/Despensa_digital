@@ -1,8 +1,8 @@
 import { Card } from "@/components/Card";
 import { ProposalCard } from "@/components/admin/ProposalCard";
 import { conflictKey, pickConflictReference } from "@/lib/interpreter/conflicts";
-import { loadApprovedReferences } from "@/lib/interpreter/repository";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserAndHome } from "@/lib/home";
+import { loadApprovedReferences, loadProposalTicketIds } from "@/lib/interpreter/repository";
 import type { InterpreterProposal } from "@/lib/types/database";
 
 // El acceso mínimo (delegate/admin) ya lo exige app/(app)/admin/layout.tsx.
@@ -10,7 +10,7 @@ import type { InterpreterProposal } from "@/lib/types/database";
 // normalizado); aprobar cualquiera de las candidatas resuelve el grupo
 // entero (approve_interpreter_proposal rechaza automáticamente al resto).
 export default async function AdminInterpreterConflictsPage() {
-  const supabase = await createClient();
+  const { supabase, homeId } = await getCurrentUserAndHome();
   const { data, error } = await supabase
     .from("interpreter_proposals")
     .select("*")
@@ -30,7 +30,10 @@ export default async function AdminInterpreterConflictsPage() {
 
   // Lo ya aprobado para esas mismas claves: un conflicto de una sola propuesta
   // es justo uno que contradice esto, y sin verlo no se puede decidir.
-  const approvedByKey = await loadApprovedReferences(supabase, proposals);
+  const [approvedByKey, ticketIds] = await Promise.all([
+    loadApprovedReferences(supabase, proposals),
+    loadProposalTicketIds(supabase, homeId, proposals),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,6 +64,7 @@ export default async function AdminInterpreterConflictsPage() {
                 key={p.id}
                 proposal={p}
                 reference={pickConflictReference(p, group, approvedByKey.get(key) ?? null)}
+                ticketId={ticketIds.get(p.id)}
               />
             ))}
           </div>

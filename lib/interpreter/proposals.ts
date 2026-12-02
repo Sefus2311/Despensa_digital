@@ -9,6 +9,35 @@ export function describeConfirmationTarget(
   return `Confirmación esperada: que «${proposal.raw_name}» de ${proposal.retailer} es «${proposal.proposed_canonical_name}». Solo cuenta el nombre del producto, no la categoría, la marca ni el envase.`;
 }
 
+/** Línea de ticket candidata a ser el origen de una propuesta. */
+export interface ProposalTicketCandidate {
+  rawName: string;
+  storeName: string;
+  receiptId: string;
+  purchaseDate: string | null;
+}
+
+/** Misma clave para propuesta y línea de ticket: supermercado + texto exacto. */
+export function proposalTicketKey(retailer: string, rawName: string): string {
+  return `${retailer}::${rawName}`;
+}
+
+/**
+ * Ticket de cada clave: si el mismo texto aparece en varios, el de compra más
+ * reciente (los que no tienen fecha, al final).
+ */
+export function pickLatestTicketByKey(candidates: ProposalTicketCandidate[]): Map<string, string> {
+  const latest = new Map<string, ProposalTicketCandidate>();
+  for (const candidate of candidates) {
+    const key = proposalTicketKey(candidate.storeName, candidate.rawName);
+    const current = latest.get(key);
+    if (!current || (candidate.purchaseDate ?? "") > (current.purchaseDate ?? "")) {
+      latest.set(key, candidate);
+    }
+  }
+  return new Map([...latest].map(([key, candidate]) => [key, candidate.receiptId]));
+}
+
 // Encabezado de /admin/interpreter/pending: "1 Propuesta pendiente",
 // "23 Propuestas pendientes" (0 también en plural).
 export function formatPendingProposalsHeading(count: number): string {

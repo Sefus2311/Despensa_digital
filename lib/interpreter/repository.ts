@@ -9,6 +9,7 @@ import {
   type ConflictReference,
 } from "./conflicts";
 import { DICTIONARY_PAGE_SIZE, type DictionarySearchParams } from "./dictionary";
+import { pickLatestTicketByKey, proposalTicketKey } from "./proposals";
 
 // Único punto de escritura/lectura Supabase para la gestión de un alias del
 // Intérprete: las Server Actions llaman aquí en vez de hacer supabase.rpc(...)
@@ -134,6 +135,50 @@ export async function loadConflictCauses(
     causes.set(p.id, describeConflictCause(reference, p));
   }
   return causes;
+}
+
+interface ProposalTicketRow {
+  raw_name: string;
+  receipts: { id: string; store_name: string | null; purchase_date: string | null };
+}
+
+/**
+ * Ticket de la Casa activa del que puede venir cada propuesta, por id: una
+ * línea `reviewed` con el mismo supermercado y el mismo texto exacto (así lo
+ * envía saveReceiptReview). Las propuestas no guardan su ticket, así que es
+ * una coincidencia, no un vínculo. Solo la Casa activa porque /historial/[id]
+ * solo abre tickets suyos.
+ */
+export async function loadProposalTicketIds(
+  supabase: SupabaseServerClient,
+  homeId: string,
+  proposals: InterpreterProposal[]
+): Promise<Map<string, string>> {
+  const ticketIds = new Map<string, string>();
+  if (proposals.length === 0) return ticketIds;
+
+  const { data } = await supabase
+    .from("receipt_items")
+    .select("raw_name, receipts!inner(id, store_name, purchase_date)")
+    .in("raw_name", [...new Set(proposals.map((p) => p.raw_name))])
+    .in("receipts.store_name", [...new Set(proposals.map((p) => p.retailer))])
+    .eq("receipts.home_id", homeId)
+    .eq("receipts.status", "reviewed");
+
+  const latestByKey = pickLatestTicketByKey(
+    ((data ?? []) as unknown as ProposalTicketRow[]).map((row) => ({
+      rawName: row.raw_name,
+      storeName: row.receipts.store_name ?? "",
+      receiptId: row.receipts.id,
+      purchaseDate: row.receipts.purchase_date,
+    }))
+  );
+
+  for (const p of proposals) {
+    const receiptId = latestByKey.get(proposalTicketKey(p.retailer, p.raw_name));
+    if (receiptId) ticketIds.set(p.id, receiptId);
+  }
+  return ticketIds;
 }
 
 // ----------------------------------------------------------------------------

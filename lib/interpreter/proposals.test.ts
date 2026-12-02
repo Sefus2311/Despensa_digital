@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { describeConfirmationTarget, formatPendingProposalsHeading } from "./proposals";
+import {
+  describeConfirmationTarget,
+  formatPendingProposalsHeading,
+  pickLatestTicketByKey,
+  proposalTicketKey,
+} from "./proposals";
+
+describe("pickLatestTicketByKey", () => {
+  const line = (receiptId: string, purchaseDate: string | null, rawName = "LECHE ENT") => ({
+    rawName,
+    storeName: "MERCADONA",
+    receiptId,
+    purchaseDate,
+  });
+
+  it("con varios tickets para el mismo texto, elige el de compra más reciente", () => {
+    const result = pickLatestTicketByKey([line("a", "2026-10-01"), line("b", "2026-11-15"), line("c", null)]);
+    expect(result.get(proposalTicketKey("MERCADONA", "LECHE ENT"))).toBe("b");
+  });
+
+  it("separa textos distintos", () => {
+    const result = pickLatestTicketByKey([line("a", "2026-10-01"), line("b", "2026-11-15", "PAN")]);
+    expect(result.get(proposalTicketKey("MERCADONA", "LECHE ENT"))).toBe("a");
+    expect(result.get(proposalTicketKey("MERCADONA", "PAN"))).toBe("b");
+  });
+});
 
 describe("describeConfirmationTarget", () => {
   it("nombra el texto del ticket, el supermercado y el producto propuesto", () => {

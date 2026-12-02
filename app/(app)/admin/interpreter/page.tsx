@@ -2,9 +2,9 @@ import { Card } from "@/components/Card";
 import { AliasRow } from "@/components/admin/AliasRow";
 import { ProposalCard } from "@/components/admin/ProposalCard";
 import { InterpreterEstadoSelect } from "@/components/admin/InterpreterEstadoSelect";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserAndHome } from "@/lib/home";
 import { sortPendingProposals } from "@/lib/interpreter/proposals";
-import { loadConflictCauses } from "@/lib/interpreter/repository";
+import { loadConflictCauses, loadProposalTicketIds } from "@/lib/interpreter/repository";
 import { Select } from "@/components/ui";
 import {
   DEFAULT_PRODUCT_CATEGORY,
@@ -56,7 +56,7 @@ export default async function AdminInterpreterPage({
   const estado =
     params.estado === "eliminados" ? "eliminados" : params.estado === "validar" ? "validar" : "activos";
 
-  const supabase = await createClient();
+  const { supabase, homeId } = await getCurrentUserAndHome();
 
   // "Validar" reutiliza la misma tabla/orden que /admin/interpreter/pending
   // (interpreter_proposals con status pending/conflict) -- no es un tercer
@@ -65,6 +65,7 @@ export default async function AdminInterpreterPage({
   // página, en vez de forzarlo al modelo de AliasRow.
   let proposals: InterpreterProposal[] = [];
   let conflictCauses = new Map<string, string>();
+  let ticketIds = new Map<string, string>();
   let aliases: AliasRowShape[] = [];
   let error: { message: string } | null = null;
 
@@ -93,6 +94,7 @@ export default async function AdminInterpreterPage({
       if ((p.ai_confidence ?? 0) < minConfidence) return false;
       return true;
     });
+    ticketIds = await loadProposalTicketIds(supabase, homeId, proposals);
   } else {
     let query = supabase
       .from("product_aliases")
@@ -208,7 +210,12 @@ export default async function AdminInterpreterPage({
             </Card>
           )}
           {proposals.map((p) => (
-            <ProposalCard key={p.id} proposal={p} conflictCause={conflictCauses.get(p.id)} />
+            <ProposalCard
+              key={p.id}
+              proposal={p}
+              conflictCause={conflictCauses.get(p.id)}
+              ticketId={ticketIds.get(p.id)}
+            />
           ))}
         </div>
       ) : (

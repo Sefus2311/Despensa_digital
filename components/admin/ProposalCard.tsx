@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Card } from "@/components/Card";
 import { ConflictComparison } from "@/components/admin/ConflictComparison";
@@ -29,12 +30,15 @@ export function ProposalCard({
   proposal,
   reference,
   conflictCause,
+  ticketId,
 }: {
   proposal: InterpreterProposal;
   /** Solo en /admin/interpreter/conflicts: con qué compararla, si hay algo. */
   reference?: ConflictReference | null;
   /** Pendientes y "Validar": causa del conflicto (describeConflictCause). */
   conflictCause?: string | null;
+  /** Ticket de la Casa activa con esa misma línea (loadProposalTicketIds), si lo hay. */
+  ticketId?: string | null;
 }) {
   const [mode, setMode] = useState<Mode>("view");
   const [approveState, approveAction, approvePending] = useActionState<
@@ -59,6 +63,11 @@ export function ProposalCard({
       <div>
         <p className="text-[15px] text-[var(--color-muted)]">Texto original del ticket</p>
         <p className="font-mono text-[15px]">{proposal.raw_name}</p>
+        {ticketId && (
+          <Link href={`/historial/${ticketId}`} className="text-[15px] font-medium text-[var(--color-primary-text)]">
+            Ver ticket
+          </Link>
+        )}
       </div>
 
       {reference && <ConflictComparison reference={reference} proposal={proposal} />}
