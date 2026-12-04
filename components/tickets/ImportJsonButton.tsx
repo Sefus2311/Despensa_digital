@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/icons/Icon";
 import { importReceiptJson, type ImportJsonState } from "@/app/(app)/tickets/actions";
-import { checkReceiptPdf } from "@/lib/receipt-import/pdf";
+import {
+  RECEIPT_DOCUMENT_ACCEPT,
+  RECEIPT_DOCUMENT_SIGNATURE_BYTES,
+  checkReceiptDocument,
+} from "@/lib/receipt-import/document";
 import { formatCents, toCents } from "@/lib/receipt-import/money";
 import { parseReceiptImportJson } from "@/lib/receipt-import/validate";
 import { normalizeSupermarketName } from "@/lib/supermarkets";
@@ -20,25 +24,26 @@ interface JsonSelection {
 
 // Importar un ticket digital, en dos pasos:
 //  1. «Importar JSON»: se lee y valida el fichero en el navegador.
-//  2. Se pide el PDF asociado (obligatorio); con ambos, «Importar ticket» envía
-//     todo a la Server Action, que vuelve a validar, sube el PDF y crea el
-//     ticket con el PDF asociado.
+//  2. Se pide el documento original asociado (obligatorio): PDF o foto
+//     JPEG/PNG/WebP. Con ambos, «Importar ticket» envía todo a la Server
+//     Action, que vuelve a validar, sube el documento y crea el ticket con el
+//     documento asociado.
 // No inserta nada en Supabase desde el cliente.
 export function ImportJsonButton() {
   const [state, formAction, actionPending] = useActionState<ImportJsonState, FormData>(importReceiptJson, null);
   const [, startTransition] = useTransition();
   const [json, setJson] = useState<JsonSelection | null>(null);
-  const [pdf, setPdf] = useState<File | null>(null);
+  const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [clientIssues, setClientIssues] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const jsonInputRef = useRef<HTMLInputElement>(null);
-  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const documentInputRef = useRef<HTMLInputElement>(null);
 
   const busy = actionPending || reading;
 
   function reset() {
     setJson(null);
-    setPdf(null);
+    setOriginalFile(null);
     setClientIssues([]);
   }
 
@@ -75,34 +80,34 @@ export function ImportJsonButton() {
     }
   }
 
-  async function handlePdfChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleDocumentChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
     setClientIssues([]);
-    setPdf(null);
+    setOriginalFile(null);
     setReading(true);
     try {
-      const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
-      const problem = checkReceiptPdf({ name: file.name, type: file.type, size: file.size }, head);
-      if (problem) {
-        setClientIssues([problem]);
+      const head = new Uint8Array(await file.slice(0, RECEIPT_DOCUMENT_SIGNATURE_BYTES).arrayBuffer());
+      const check = checkReceiptDocument({ name: file.name, type: file.type, size: file.size }, head);
+      if (!check.ok) {
+        setClientIssues([check.error]);
         return;
       }
-      setPdf(file);
+      setOriginalFile(file);
     } catch {
-      setClientIssues(["No se pudo leer el PDF."]);
+      setClientIssues(["No se pudo leer el documento."]);
     } finally {
       setReading(false);
     }
   }
 
   function handleImport() {
-    if (!json || !pdf) return;
+    if (!json || !originalFile) return;
     const formData = new FormData();
     formData.set("json", json.text);
-    formData.set("pdf", pdf);
+    formData.set("document", originalFile);
     startTransition(() => formAction(formData));
   }
 
@@ -120,10 +125,10 @@ export function ImportJsonButton() {
         aria-hidden="true"
       />
       <input
-        ref={pdfInputRef}
+        ref={documentInputRef}
         type="file"
-        accept="application/pdf,.pdf"
-        onChange={handlePdfChange}
+        accept={RECEIPT_DOCUMENT_ACCEPT}
+        onChange={handleDocumentChange}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -151,9 +156,11 @@ export function ImportJsonButton() {
           </div>
 
           <div>
-            <p className="text-[15px] font-medium">PDF del ticket (obligatorio)</p>
-            <p className="text-[15px] text-[var(--color-muted)]">
-              {pdf ? pdf.name : "Adjunta el PDF asociado para poder importar el ticket."}
+            <p className="text-[15px] font-medium">Documento del ticket (obligatorio)</p>
+            <p className="text-[15px] text-[var(--color-muted)] break-words">
+              {originalFile
+                ? originalFile.name
+                : "Adjunta el PDF o la foto del ticket (JPG, PNG o WEBP, máx. 15 MB) para poder importarlo."}
             </p>
           </div>
 
@@ -161,16 +168,16 @@ export function ImportJsonButton() {
             type="button"
             variant="secondary"
             disabled={busy}
-            onClick={() => pdfInputRef.current?.click()}
+            onClick={() => documentInputRef.current?.click()}
             className="w-full"
           >
-            {pdf ? "Cambiar PDF" : "Adjuntar PDF"}
+            {originalFile ? "Cambiar documento" : "Adjuntar documento"}
           </Button>
 
           <Button
             type="button"
             loading={actionPending}
-            disabled={busy || !pdf}
+            disabled={busy || !originalFile}
             onClick={handleImport}
             className="w-full"
           >

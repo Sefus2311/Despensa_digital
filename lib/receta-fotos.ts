@@ -1,7 +1,7 @@
 // Reglas de las fotografías de receta. Lógica pura (sin Supabase): la usan
 // tanto el componente cliente (feedback inmediato al elegir el archivo) como
 // las Server Actions (comprobación autoritativa) -- mismo patrón que
-// lib/receipt-import/pdf.ts para el PDF de un ticket.
+// lib/receipt-import/document.ts para el documento de un ticket.
 
 export const RECETA_FOTOS_MAX = 3;
 export const RECETA_FOTO_MAX_BYTES = 8 * 1024 * 1024; // 8 MB (tope de red de seguridad; el cliente redimensiona antes de subir)

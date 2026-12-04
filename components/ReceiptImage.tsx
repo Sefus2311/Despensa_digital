@@ -33,13 +33,20 @@ export function ReceiptImage({ src, isPdf }: { src: string; isPdf: boolean }) {
     );
   }
 
+  // Al pulsar, el original se abre en una pestaña nueva: el visor del navegador
+  // permite ampliarlo para leer tickets largos.
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt="Ticket"
-      className="max-h-56 w-full object-contain rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)]"
-      onError={() => setFailed(true)}
-    />
+    <a href={src} target="_blank" rel="noopener noreferrer" className="flex flex-col gap-1">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt="Ticket"
+        className="max-h-56 w-full object-contain rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)]"
+        onError={() => setFailed(true)}
+      />
+      <span className="text-center text-[13px] font-medium text-[var(--color-primary-text)]">
+        Ver imagen a tamaño completo
+      </span>
+    </a>
   );
 }

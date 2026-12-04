@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserAndHome } from "@/lib/home";
 import { toImportPayload } from "@/lib/receipt-import/adapter";
 import { importReceipt, type ReceiptImportClient } from "@/lib/receipt-import/persist";
-import { checkReceiptPdf, sha256Hex } from "@/lib/receipt-import/pdf";
+import { RECEIPT_DOCUMENT_SIGNATURE_BYTES, checkReceiptDocument, sha256Hex } from "@/lib/receipt-import/document";
 import { parseReceiptImportJson } from "@/lib/receipt-import/validate";
 
 export type UploadReceiptState = { error?: string } | null;
@@ -73,12 +73,14 @@ export type ImportJsonState = {
 } | null;
 
 /**
- * Importa un ticket desde un JSON (receipt_interpretation_v1) + el PDF del
- * ticket, que es obligatorio. Valida de nuevo en el servidor (no se confía en
- * el cliente), resuelve la casa SIEMPRE desde la sesión (getCurrentUserAndHome),
- * sube el PDF al bucket privado y delega la escritura atómica en el RPC
- * import_receipt_json, que lo asocia al ticket (receipts.image_path). Si el
- * ticket no llega a crearse (duplicado, error), el PDF recién subido se borra.
+ * Importa un ticket desde un JSON (receipt_interpretation_v1) + el documento
+ * original del ticket (PDF o foto JPEG/PNG/WebP), que es obligatorio. Valida de
+ * nuevo en el servidor (no se confía en el cliente), resuelve la casa SIEMPRE
+ * desde la sesión (getCurrentUserAndHome), sube el documento al bucket privado
+ * con la extensión y el tipo de su formato real (según su firma; los bytes no
+ * se convierten) y delega la escritura atómica en el RPC import_receipt_json,
+ * que lo asocia al ticket (receipts.image_path). Si el ticket no llega a crearse
+ * (duplicado, error), el documento recién subido se borra.
  * El ticket queda en pending_review: no toca la despensa.
  */
 export async function importReceiptJson(
@@ -98,43 +100,46 @@ export async function importReceiptJson(
     };
   }
 
-  const pdf = formData.get("pdf");
-  if (!(pdf instanceof File) || pdf.size === 0) {
-    return { error: "Adjunta el PDF del ticket antes de importar." };
+  const originalFile = formData.get("document");
+  if (!(originalFile instanceof File) || originalFile.size === 0) {
+    return { error: "Adjunta el documento del ticket (PDF o foto) antes de importar." };
   }
-  const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
-  const pdfError = checkReceiptPdf({ name: pdf.name, type: pdf.type, size: pdf.size }, pdfBytes.subarray(0, 5));
-  if (pdfError) return { error: pdfError };
+  const documentBytes = new Uint8Array(await originalFile.arrayBuffer());
+  const documentCheck = checkReceiptDocument(
+    { name: originalFile.name, type: originalFile.type, size: originalFile.size },
+    documentBytes.subarray(0, RECEIPT_DOCUMENT_SIGNATURE_BYTES)
+  );
+  if (!documentCheck.ok) return { error: documentCheck.error };
 
   const { supabase, homeId } = await getCurrentUserAndHome();
 
-  // El PDF se sube antes de crear el ticket (así el ticket nunca apunta a un
-  // archivo inexistente) y se borra si el ticket no llega a crearse.
-  const pdfPath = `${homeId}/${crypto.randomUUID()}.pdf`;
+  // El documento se sube antes de crear el ticket (así el ticket nunca apunta a
+  // un archivo inexistente) y se borra si el ticket no llega a crearse.
+  const documentPath = `${homeId}/${crypto.randomUUID()}.${documentCheck.extension}`;
   const { error: uploadError } = await supabase.storage
     .from("receipts")
-    .upload(pdfPath, pdfBytes, { contentType: "application/pdf" });
+    .upload(documentPath, documentBytes, { contentType: documentCheck.type });
   if (uploadError) {
-    return { error: "No se pudo subir el PDF. No se ha guardado nada." };
+    return { error: "No se pudo subir el documento. No se ha guardado nada." };
   }
 
-  const removePdf = () => supabase.storage.from("receipts").remove([pdfPath]);
+  const removeDocument = () => supabase.storage.from("receipts").remove([documentPath]);
 
   let result;
   try {
     result = await importReceipt(
       supabase as unknown as ReceiptImportClient,
       homeId,
-      toImportPayload(parsed.data, { documentHash: await sha256Hex(pdfBytes) }),
-      pdfPath
+      toImportPayload(parsed.data, { documentHash: await sha256Hex(documentBytes) }),
+      documentPath
     );
   } catch {
-    await removePdf();
+    await removeDocument();
     return { error: "No se pudo importar el ticket. No se ha guardado nada." };
   }
 
   if (!result.ok) {
-    await removePdf();
+    await removeDocument();
     if (result.code === "duplicate") {
       return {
         error: result.message,

@@ -48,7 +48,7 @@ export interface ReceiptImportPayload {
 }
 
 export interface ImportPayloadOptions {
-  /** SHA-256 del PDF adjunto; se usa si el JSON no trae `original_document_hash`. */
+  /** SHA-256 del documento adjunto (PDF o imagen); se usa si el JSON no trae `original_document_hash`. */
   documentHash?: string | null;
 }
 

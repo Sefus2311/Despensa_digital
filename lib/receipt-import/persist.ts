@@ -30,7 +30,7 @@ export type ReceiptImportResult =
 
 const DUPLICATE_REASON_TEXT: Record<DuplicateReason, string> = {
   provider_message_id: "mismo identificador de correo",
-  receipt_number: "mismo supermercado y número de ticket",
+  receipt_number: "mismo supermercado, número de ticket y fecha",
   document_hash: "mismo documento original",
 };
 
@@ -42,7 +42,7 @@ export async function importReceipt(
   client: ReceiptImportClient,
   homeId: string | null | undefined,
   payload: ReceiptImportPayload,
-  /** Ruta del PDF ya subido a Storage ({homeId}/{uuid}.pdf); null = sin archivo. */
+  /** Ruta del documento (PDF o imagen) ya subido a Storage ({homeId}/{uuid}.{ext}); null = sin archivo. */
   imagePath: string | null = null
 ): Promise<ReceiptImportResult> {
   if (!homeId) {

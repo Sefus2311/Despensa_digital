@@ -64,7 +64,7 @@ describe("importReceipt", () => {
   it("los tres criterios de duplicado tienen mensaje propio", async () => {
     for (const [reason, texto] of [
       ["provider_message_id", /identificador de correo/],
-      ["receipt_number", /supermercado y número de ticket/],
+      ["receipt_number", /supermercado, número de ticket y fecha/],
       ["document_hash", /documento original/],
     ] as const) {
       const { client } = fakeClient({

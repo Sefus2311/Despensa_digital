@@ -159,7 +159,7 @@ Antes de subir, el navegador redimensiona la foto a un máximo de 1600px de lado
 (`Canvas`/`createImageBitmap`, sin dependencias nuevas) — no existe ninguna infraestructura de
 compresión en servidor todavía; si el redimensionado falla se sube el archivo original tal cual, nunca
 bloquea la subida. Validación (`lib/receta-fotos.ts`, cliente y servidor): tipo real por firma de bytes
-(JPEG/PNG/WebP, mismo criterio que `lib/receipt-import/pdf.ts` para el PDF de un ticket), tamaño máximo
+(JPEG/PNG/WebP, mismo criterio que `lib/receipt-import/document.ts` para el documento de un ticket), tamaño máximo
 y el límite de 3 (con un trigger en BD como red de seguridad además de la comprobación en la Server
 Action). Borrar una receta (`deleteReceta`) lee las rutas de `receta_fotos` antes de borrar la fila
 (el `on delete cascade` se lleva las filas, pero no los archivos de Storage, que se limpian aparte y solo

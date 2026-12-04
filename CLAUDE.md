@@ -165,17 +165,24 @@ Botón **Importar JSON** en `/tickets/new` (`components/tickets/ImportJsonButton
 navegador, lo valida y envía el texto a `importReceiptJson` (`app/(app)/tickets/actions.ts`), que **vuelve a
 validar en servidor** y llama al RPC `import_receipt_json` (`0019_receipt_json_import.sql`): cabecera +
 líneas en una sola transacción, `SECURITY INVOKER` (RLS), comprobación de pertenencia a la casa y detección
-de duplicados (id de mensaje, hash del documento, supermercado + nº de ticket). Código en
+de duplicados (id de mensaje, hash del documento, supermercado + nº de ticket + fecha de compra -- la fecha desde
+`0028_receipt_duplicate_by_date.sql`: el nº de Consum es caja + correlativo y se repite otros días). Código en
 `lib/receipt-import/` (`validate.ts` contrato → `adapter.ts` modelo interno → `persist.ts` RPC). La casa sale
 siempre de `getCurrentUserAndHome()`, nunca del JSON (un `home_id` en el fichero se rechaza), y el estado se
 fuerza a `pending_review` (`lib/receipt-status.ts`). **Un ticket `pending_review` no alimenta la despensa**:
 `get_home_pantry`/`count_home_pending_interpretation` solo cuentan tickets `reviewed` y líneas de inventario;
 la despensa se actualiza al pulsar «Confirmar compra» (`saveReceiptReview`, que pone `reviewed`). El flujo pide
-el PDF del ticket (obligatorio, en dos pasos: JSON y luego PDF): la Server Action lo valida (`lib/receipt-import/pdf.ts`),
-lo sube a `{homeId}/{uuid}.pdf` del bucket `receipts` y `import_receipt_json` (0020, ruta obligatoriamente
-dentro de la carpeta de la casa) lo guarda en `receipts.image_path`; si el ticket no llega a crearse, se
-borra el PDF. Su SHA-256 se guarda como `source_document_hash` si el JSON no trae hash. `image_path` es
-nullable (0019) por si algún día se importa sin PDF. Ejemplo: `docs/examples/`. El nombre de producto
+el documento original del ticket (obligatorio, en dos pasos: JSON y luego documento): **PDF o foto JPEG/PNG/WebP**.
+La Server Action lo valida (`lib/receipt-import/document.ts`, `checkReceiptDocument`): la extensión (o el tipo
+que informa el navegador) debe ser de las admitidas, pero el **formato real lo decide la firma del archivo**
+-- un `.jpg` que en realidad es WebP (caso real de fotos interpretadas con ChatGPT) se acepta y se guarda como
+`.webp`. Lo sube **sin convertir ni recomprimir** a `{homeId}/{uuid}.{extensión real}` del bucket `receipts`
+con el MIME real, y `import_receipt_json` (0020, ruta obligatoriamente dentro de la carpeta de la casa) lo
+guarda en `receipts.image_path`; si el ticket no llega a crearse, se borra el documento. Su SHA-256 se guarda
+como `source_document_hash` si el JSON no trae hash. Revisión e historial deciden PDF/imagen por la extensión
+de `image_path` (`ReceiptImage`): PDF → enlace «Ver PDF del ticket»; imagen → miniatura que abre el original en
+una pestaña nueva (ampliable con el visor del navegador). `image_path` es nullable (0019) por si algún día se
+importa sin documento. Ejemplo: `docs/examples/`. El nombre de producto
 interpretado (`receipt_items.product_name`) se guarda siempre con la primera letra en mayúscula y el
 resto en minúsculas -- única regla en TS: `capitalizeFirstLetter` (`lib/format.ts`); en BD,
 `0021_capitalize_product_names.sql` añade `capitalize_first_letter()` + un trigger como red de
