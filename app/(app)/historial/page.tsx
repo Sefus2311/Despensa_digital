@@ -70,10 +70,16 @@ export default async function HistorialPage({
   const monthBoundaries = getMonthBoundaries(selectedMonth);
   const yearBoundaries = getYearBoundaries(selectedYear);
 
+  // La lista sigue al mes seleccionado (mismo rango que el total del mes). Los
+  // tickets sin fecha (subidos a mano y sin rellenar) no son de ningún mes: se
+  // muestran siempre para que no queden ocultos.
   let receiptsQuery = supabase
     .from("receipts")
     .select("id, store_name, purchase_date, total_amount, status")
-    .eq("home_id", homeId);
+    .eq("home_id", homeId)
+    .or(
+      `purchase_date.is.null,and(purchase_date.gte.${monthBoundaries.start},purchase_date.lt.${monthBoundaries.end})`
+    );
   if (storeKeyFilter !== null) {
     receiptsQuery = receiptsQuery.eq("store_key", storeKeyFilter);
   }
@@ -171,9 +177,13 @@ export default async function HistorialPage({
       {!receipts || receipts.length === 0 ? (
         <Card>
           <p className="text-[15px] text-[var(--color-muted)]">
-            {storeKeyFilter !== null
-              ? "No hay compras registradas en este lugar."
-              : 'Todavía no has guardado ningún ticket. Pulsa "Escanear" para añadir el primero.'}
+            {summary.earliest_purchase_date === null && storeKeyFilter === null
+              ? 'Todavía no has guardado ningún ticket. Pulsa "Escanear" para añadir el primero.'
+              : `No hay compras${selectedStoreLabel ? ` en ${selectedStoreLabel}` : ""} ${
+                  isSameMonth(selectedMonth, today)
+                    ? "este mes"
+                    : `en ${formatMonthLabel(selectedMonth).toLowerCase()}`
+                }.`}
           </p>
         </Card>
       ) : (

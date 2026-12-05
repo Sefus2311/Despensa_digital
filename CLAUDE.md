@@ -148,7 +148,8 @@ guardado. `kg` no es unidad estándar de compra (`STANDARD_UNITS`), así que `/r
 `lib/spending.ts` is the one shared source of month-navigation math (`getMonthBoundaries`,
 `parseMonthParam`/`formatMonthParam`, `canGoToPreviousMonth`/`canGoToNextMonth` — never past the first
 `reviewed` receipt or into the future) and `components/MonthNavigator.tsx` the one shared "‹ label ›" row
-— both `/historial` (month + year, plus a `StoreFilterSelect`) and `/gasto` ("Control del gasto": month
+— both `/historial` (month + year, plus a `StoreFilterSelect`; its receipt list follows the selected
+**month**, same date range as the month total, plus undated receipts always shown) and `/gasto` ("Control del gasto": month
 only) use them, so navigation behavior can't drift between the two screens. `/historial`'s month/year
 *totals* still come from the `get_home_spending_summary()` RPC (SQL `SUM`, `reviewed` receipts of the
 active Casa only); `/gasto`'s per-store breakdown has no RPC equivalent (nothing groups by store), so
