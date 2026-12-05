@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icono de la app («ticket revisado»): fuente de icon-192/icon-512/apple-touch-icon.png.
+       Fondo a sangre y dibujo dentro del círculo central del 80 %, para que sirva también
+       como icono adaptable (maskable) de Android y para iOS, que redondean ellos. -->
+  <rect width="512" height="512" fill="#5f7f3a"/>
+  <path d="M168 104 H344 V392 L322 412 L300 392 L278 412 L256 392 L234 412 L212 392 L190 412 L168 392 Z" fill="#ffffff"/>
+  <rect x="196" y="146" width="120" height="16" rx="8" fill="#c9d8b4"/>
+  <rect x="196" y="184" width="88" height="16" rx="8" fill="#c9d8b4"/>
+  <rect x="196" y="222" width="104" height="16" rx="8" fill="#c9d8b4"/>
+  <rect x="196" y="268" width="120" height="5" rx="2.5" fill="#dde3d8"/>
+  <circle cx="290" cy="334" r="36" fill="#a8d94e"/>
+  <path d="M273 334 L286 347 L308 322" fill="none" stroke="#3e5326" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

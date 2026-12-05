@@ -49,6 +49,10 @@ Next.js 16 (App Router, Server Components + Server Actions), React 19, Tailwind 
   the Supabase session cookie and redirects unauthenticated users to `/login` for any non-public path
   (public paths: `/login`, `/register`, `/auth`, `/_next`, `/favicon`). Update `PUBLIC_PATHS` there
   when adding new public routes.
+- PWA (acceso directo en el móvil): `public/manifest.webmanifest` + iconos en `public/icons/` (`icon.svg` es la
+  fuente de `icon-192/icon-512/apple-touch-icon.png`; fondo a sangre con el dibujo en el círculo central, válido
+  como `maskable`), declarados también en `metadata` de `app/layout.tsx` (`icons`, `appleWebApp`). El `matcher`
+  de `middleware.ts` excluye `.webmanifest`: el navegador lo pide sin cookies y no debe redirigirse a `/login`.
 - `lib/supabase/client.ts` — browser client, only for Client Components (`"use client"`).
 - `lib/supabase/server.ts` — server client for Server Components / Server Actions / Route Handlers.
 - Auth actions (`app/(auth)/actions.ts`): `login`, `register`, `logout`, `requestPasswordReset` — all

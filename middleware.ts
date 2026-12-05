@@ -8,8 +8,10 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Aplica a todas las rutas excepto assets estáticos.
+     * Aplica a todas las rutas excepto assets estáticos. El manifest de la PWA
+     * también es público: el navegador lo pide sin las cookies de la sesión y,
+     * si se redirigiera a /login, el móvil no reconocería la app.
      */
-    "/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|webp|ico|webmanifest)$).*)",
   ],
 };

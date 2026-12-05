@@ -14,6 +14,18 @@ export const metadata: Metadata = {
   description:
     "Fotografía tus tickets y deja que la app aprenda qué compras, qué consumes y qué necesitarás.",
   manifest: "/manifest.webmanifest",
+  // Mismos PNG que el manifest (public/icons/). El de iPhone va sin esquinas
+  // redondeadas: iOS las aplica él.
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  // Al abrir el acceso directo en iPhone, a pantalla completa y con este nombre.
+  appleWebApp: {
+    capable: true,
+    title: "Despensa",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
