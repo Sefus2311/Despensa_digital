@@ -231,3 +231,102 @@ export function summarizeSpendingByStore(
   const totalCents = [...centsByKey.values()].reduce((sum, cents) => sum + cents, 0);
   return { total: totalCents / 100, byStore };
 }
+
+// ----------------------------------------------------------------------------
+// Control del gasto: gráfica del gasto por mes.
+// ----------------------------------------------------------------------------
+
+/** Meses que muestra la gráfica como máximo. */
+export const SPENDING_CHART_MONTHS = 12;
+
+/** Último mes de la ventana: el actual, o el necesario para que el seleccionado quepa en ella. */
+function lastChartMonth(selectedMonth: Date, today: Date): Date {
+  const span = SPENDING_CHART_MONTHS - 1;
+  const current = new Date(today.getFullYear(), today.getMonth(), 1);
+  return selectedMonth < shiftMonth(current, -span) ? shiftMonth(selectedMonth, span) : current;
+}
+
+/**
+ * Rango de fechas de la ventana completa de la gráfica (para la consulta).
+ * No depende de la compra más antigua, así que se puede consultar en paralelo
+ * con ella; los meses anteriores los descarta getSpendingChartMonths.
+ */
+export function getSpendingChartRange(selectedMonth: Date, today: Date = new Date()): DateRange {
+  const last = lastChartMonth(selectedMonth, today);
+  return {
+    start: getMonthBoundaries(shiftMonth(last, -(SPENDING_CHART_MONTHS - 1))).start,
+    end: getMonthBoundaries(last).end,
+  };
+}
+
+/**
+ * Meses de la gráfica, del más antiguo al más reciente: los últimos
+ * SPENDING_CHART_MONTHS acabando en el mes actual, sin empezar antes del mes
+ * de la compra más antigua (no se dibujan meses que no pueden tener compras).
+ * Si el mes seleccionado queda antes de esa ventana, la ventana se desplaza
+ * para que lo incluya. Sin compras (`earliestPurchaseDate` nulo) -> [].
+ */
+export function getSpendingChartMonths(
+  selectedMonth: Date,
+  earliestPurchaseDate: string | null,
+  today: Date = new Date()
+): Date[] {
+  if (!earliestPurchaseDate) return [];
+  const last = lastChartMonth(selectedMonth, today);
+  const earliest = monthOf(earliestPurchaseDate);
+  const months: Date[] = [];
+  for (let i = SPENDING_CHART_MONTHS - 1; i >= 0; i--) {
+    const month = shiftMonth(last, -i);
+    if (month >= earliest) months.push(month);
+  }
+  return months;
+}
+
+export interface MonthSpendingPoint {
+  /** "2026-11" (mismo formato que el parámetro ?mes=). */
+  month: string;
+  /** Euros, 2 decimales. */
+  total: number;
+  tickets: number;
+  /** Mes actual: todavía incompleto. */
+  isCurrent: boolean;
+}
+
+/**
+ * Gasto de cada mes de `months`, sumado en céntimos (mismo criterio que
+ * summarizeSpendingByStore, así que la barra del mes coincide con su «Gasto del
+ * mes»). Los meses sin compras salen con 0. Como en el desglose, el filtro por
+ * Casa/estado lo hace la consulta que produce `rows`.
+ */
+export function summarizeSpendingByMonth(
+  rows: { purchase_date: string | null; total_amount: number | null }[],
+  months: Date[],
+  today: Date = new Date()
+): MonthSpendingPoint[] {
+  const centsByMonth = new Map<string, number>();
+  const ticketsByMonth = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.purchase_date) continue;
+    const key = row.purchase_date.slice(0, 7);
+    centsByMonth.set(key, (centsByMonth.get(key) ?? 0) + toCents(row.total_amount ?? 0));
+    ticketsByMonth.set(key, (ticketsByMonth.get(key) ?? 0) + 1);
+  }
+
+  return months.map((month) => {
+    const key = formatMonthParam(month);
+    return {
+      month: key,
+      total: (centsByMonth.get(key) ?? 0) / 100,
+      tickets: ticketsByMonth.get(key) ?? 0,
+      isCurrent: isSameMonth(month, today),
+    };
+  });
+}
+
+/** Media de los meses ya cerrados (el mes en curso, incompleto, no cuenta). Sin meses cerrados -> null. */
+export function averageClosedMonths(points: MonthSpendingPoint[]): number | null {
+  const closed = points.filter((p) => !p.isCurrent);
+  if (closed.length === 0) return null;
+  const cents = closed.reduce((sum, p) => sum + toCents(p.total), 0);
+  return Math.round(cents / closed.length) / 100;
+}

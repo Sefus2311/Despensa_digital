@@ -1,15 +1,20 @@
 import { Card } from "@/components/Card";
 import { MonthNavigator } from "@/components/MonthNavigator";
+import { SpendingChart } from "@/components/SpendingChart";
 import { getCurrentUserAndHome } from "@/lib/home";
 import { formatCurrency } from "@/lib/format";
 import {
+  averageClosedMonths,
   canGoToNextMonth,
   canGoToPreviousMonth,
   formatMonthLabel,
   formatMonthParam,
   getMonthBoundaries,
+  getSpendingChartMonths,
+  getSpendingChartRange,
   parseMonthParam,
   shiftMonth,
+  summarizeSpendingByMonth,
   summarizeSpendingByStore,
 } from "@/lib/spending";
 
@@ -30,8 +35,9 @@ export default async function GastoPage({
 
   const selectedMonth = parseMonthParam(params.mes, today);
   const { start, end } = getMonthBoundaries(selectedMonth);
+  const chartRange = getSpendingChartRange(selectedMonth, today);
 
-  const [{ data: monthRows }, { data: earliestRow }] = await Promise.all([
+  const [{ data: monthRows }, { data: earliestRow }, { data: chartRows }] = await Promise.all([
     supabase
       .from("receipts")
       .select("store_key, store_name, total_amount")
@@ -52,10 +58,24 @@ export default async function GastoPage({
       .order("purchase_date", { ascending: true })
       .limit(1)
       .maybeSingle(),
+    // Gráfica: mismo criterio de gasto, ampliado a la ventana de 12 meses.
+    supabase
+      .from("receipts")
+      .select("purchase_date, total_amount")
+      .eq("home_id", homeId)
+      .eq("status", "reviewed")
+      .gte("purchase_date", chartRange.start)
+      .lt("purchase_date", chartRange.end),
   ]);
 
   const summary = summarizeSpendingByStore(monthRows ?? []);
   const earliestPurchaseDate = earliestRow?.purchase_date ?? null;
+  const chartPoints = summarizeSpendingByMonth(
+    chartRows ?? [],
+    getSpendingChartMonths(selectedMonth, earliestPurchaseDate, today),
+    today
+  );
+  const chartAverage = averageClosedMonths(chartPoints);
 
   function buildHref(month: Date) {
     return `/gasto?mes=${formatMonthParam(month)}`;
@@ -85,6 +105,25 @@ export default async function GastoPage({
           <p className="text-4xl font-semibold font-display mt-0.5">{formatCurrency(summary.total)}</p>
         </div>
       </Card>
+
+      {/* Con un solo mes de historia la gráfica no aporta nada. */}
+      {chartPoints.length >= 2 && (
+        <Card className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-medium">Últimos {chartPoints.length} meses</h2>
+            {chartAverage !== null && (
+              <span className="text-[13px] text-[var(--color-muted)] tabular-nums">
+                Media: {formatCurrency(chartAverage)}
+              </span>
+            )}
+          </div>
+          <SpendingChart
+            points={chartPoints}
+            selectedMonth={formatMonthParam(selectedMonth)}
+            average={chartAverage}
+          />
+        </Card>
+      )}
 
       <div>
         <h2 className="font-medium mb-2">Por centro de compra</h2>

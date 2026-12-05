@@ -159,7 +159,12 @@ displayed "Gasto del mes" total is always exactly the sum of the per-store break
 independently-rounded numbers that could disagree. Store names always render through
 `normalizeSupermarketName` (MAYÚSCULAS), reused from the supermarket-normalization rule above. The
 `/inicio` card for `/gasto` computes the same current-month total the same way — no separate/cached
-monthly-total column anywhere.
+monthly-total column anywhere. `/gasto` also shows a "Últimos N meses" bar chart (`components/SpendingChart.tsx`,
+hand-written SVG, no chart library, redrawn to the available width): up to 12 months ending at the current month
+(`getSpendingChartMonths`/`getSpendingChartRange`, never before the first `reviewed` receipt), summed per month in
+cents (`summarizeSpendingByMonth`) with the same filter as the month total, so a bar always equals its "Gasto del
+mes". Tapping a bar navigates to `?mes=`; the current month is hatched and excluded from the dashed average line
+(`averageClosedMonths`). Bar colors are the `--color-chart-*` tokens in `styles/tokens.css` (validated light/dark).
 
 ### Importación de tickets por JSON (`receipt_interpretation_v1`)
 Botón **Importar JSON** en `/tickets/new` (`components/tickets/ImportJsonButton.tsx`): lee el fichero en el

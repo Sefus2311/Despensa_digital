@@ -19,6 +19,10 @@ import {
   shiftYear,
   STORE_FILTER_UNIDENTIFIED,
   summarizeSpendingByStore,
+  averageClosedMonths,
+  getSpendingChartMonths,
+  getSpendingChartRange,
+  summarizeSpendingByMonth,
 } from "./spending";
 
 // Usamos siempre el constructor Date(year, monthIndex, day) en vez de un
@@ -245,5 +249,86 @@ describe("summarizeSpendingByStore", () => {
   it("trata total_amount nulo como 0 en vez de romper la suma", () => {
     const summary = summarizeSpendingByStore([{ store_key: "mercadona", store_name: "Mercadona", total_amount: null }]);
     expect(summary.total).toBe(0);
+  });
+});
+
+describe("getSpendingChartMonths", () => {
+  const today = new Date(2026, 11, 5); // 5 de diciembre de 2026
+  const labels = (months: Date[]) => months.map(formatMonthParam);
+
+  it("los últimos 12 meses, acabando en el mes actual", () => {
+    const months = getSpendingChartMonths(new Date(2026, 10, 1), "2024-03-10", today);
+    expect(months).toHaveLength(12);
+    expect(formatMonthParam(months[0])).toBe("2026-01");
+    expect(formatMonthParam(months[11])).toBe("2026-12");
+  });
+
+  it("no empieza antes del mes de la compra más antigua", () => {
+    expect(labels(getSpendingChartMonths(new Date(2026, 11, 1), "2026-09-20", today))).toEqual([
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
+  });
+
+  it("cruza de año sin problemas", () => {
+    const months = getSpendingChartMonths(new Date(2027, 1, 1), "2020-01-01", new Date(2027, 1, 10));
+    expect(formatMonthParam(months[0])).toBe("2026-03");
+    expect(formatMonthParam(months[11])).toBe("2027-02");
+  });
+
+  it("si el mes seleccionado queda antes de la ventana, la desplaza para incluirlo", () => {
+    const months = getSpendingChartMonths(new Date(2025, 5, 1), "2024-01-01", today);
+    expect(formatMonthParam(months[0])).toBe("2025-06");
+    expect(formatMonthParam(months[11])).toBe("2026-05");
+  });
+
+  it("sin compras, ningún mes", () => {
+    expect(getSpendingChartMonths(new Date(2026, 11, 1), null, today)).toEqual([]);
+  });
+
+  it("el rango de la consulta cubre la ventana completa (fin exclusivo)", () => {
+    expect(getSpendingChartRange(new Date(2026, 10, 1), today)).toEqual({ start: "2026-01-01", end: "2027-01-01" });
+    expect(getSpendingChartRange(new Date(2025, 5, 1), today)).toEqual({ start: "2025-06-01", end: "2026-06-01" });
+  });
+});
+
+describe("summarizeSpendingByMonth / averageClosedMonths", () => {
+  const today = new Date(2026, 11, 5);
+  const months = [new Date(2026, 9, 1), new Date(2026, 10, 1), new Date(2026, 11, 1)];
+
+  it("suma por mes en céntimos, cuenta tickets y deja a 0 los meses sin compras", () => {
+    const points = summarizeSpendingByMonth(
+      [
+        { purchase_date: "2026-10-03", total_amount: 0.1 },
+        { purchase_date: "2026-10-28", total_amount: 0.2 },
+        { purchase_date: "2026-12-03", total_amount: 10.3 },
+        { purchase_date: null, total_amount: 99 },
+      ],
+      months,
+      today
+    );
+    expect(points).toEqual([
+      { month: "2026-10", total: 0.3, tickets: 2, isCurrent: false },
+      { month: "2026-11", total: 0, tickets: 0, isCurrent: false },
+      { month: "2026-12", total: 10.3, tickets: 1, isCurrent: true },
+    ]);
+  });
+
+  it("la media solo cuenta los meses cerrados (incluidos los que no tuvieron compras)", () => {
+    const points = summarizeSpendingByMonth(
+      [
+        { purchase_date: "2026-10-03", total_amount: 300 },
+        { purchase_date: "2026-12-03", total_amount: 50 },
+      ],
+      months,
+      today
+    );
+    expect(averageClosedMonths(points)).toBe(150);
+  });
+
+  it("sin meses cerrados no hay media", () => {
+    expect(averageClosedMonths([{ month: "2026-12", total: 10, tickets: 1, isCurrent: true }])).toBeNull();
   });
 });

@@ -45,6 +45,14 @@
 
   --color-focus: var(--color-primary);
 
+  /* Gráfica del gasto por mes (/gasto): el mes seleccionado en el verde
+     principal y el resto en un verde más claro. Validados con el script de
+     paletas de dataviz (contraste entre sí y con daltonismo, claro y oscuro;
+     decisión 2026-12-05). */
+  --color-chart-bar: #8aae5c;
+  --color-chart-bar-selected: var(--color-primary);
+  --color-chart-grid: #e8ece4;
+
   /* Estado (avisos de caducidad, confirmaciones, errores de formulario).
      --color-success reutiliza el verde principal a propósito: un solo
      verde en toda la app, en vez de dos tonos de verde compitiendo. */
@@ -114,5 +122,10 @@
     --color-danger-text: #c86345;
     --color-warning-text: #b97108;
     --color-highlight: #713f12;
+
+    /* En oscuro, el mes seleccionado es la barra más luminosa. */
+    --color-chart-bar: #4a6e22;
+    --color-chart-bar-selected: #78a345;
+    --color-chart-grid: #232323;
   }
 }
