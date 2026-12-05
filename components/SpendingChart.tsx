@@ -303,8 +303,8 @@ export function SpendingChart({
             <thead>
               <tr className="text-[var(--color-muted)]">
                 <th className="text-left font-medium py-1.5 border-b border-[var(--color-border)]">Mes</th>
-                <th className="text-right font-medium py-1.5 border-b border-[var(--color-border)]">Tickets</th>
-                <th className="text-right font-medium py-1.5 border-b border-[var(--color-border)]">Gasto</th>
+                <th className="w-20 px-3 text-center font-medium py-1.5 border-b border-[var(--color-border)]">Tickets</th>
+                <th className="pl-4 text-right font-medium py-1.5 whitespace-nowrap border-b border-[var(--color-border)]">Gasto</th>
               </tr>
             </thead>
             <tbody>
@@ -314,8 +314,8 @@ export function SpendingChart({
                     {monthLabel(point.month)}
                     {point.isCurrent ? " (en curso)" : ""}
                   </td>
-                  <td className="text-right py-1.5 border-b border-[var(--color-border)]">{point.tickets}</td>
-                  <td className="text-right py-1.5 border-b border-[var(--color-border)]">{formatCurrency(point.total)}</td>
+                  <td className="w-20 px-3 text-center py-1.5 border-b border-[var(--color-border)]">{point.tickets}</td>
+                  <td className="pl-4 text-right py-1.5 whitespace-nowrap border-b border-[var(--color-border)]">{formatCurrency(point.total)}</td>
                 </tr>
               ))}
             </tbody>
