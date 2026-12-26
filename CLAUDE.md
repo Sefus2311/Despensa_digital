@@ -41,6 +41,8 @@ Next.js 16 (App Router, Server Components + Server Actions), React 19, Tailwind 
   `/recetas`, `/lista-compra` and `/gasto` each have their own card on `/inicio` ("¿Qué puedo cocinar?",
   "Lista de la compra", "Control del gasto") plus links from within the recipe flow — none is in
   `BottomNav` (no free slot after the floating camera button).
+  `/ayuda` ("Preguntas frecuentes", linked from the "?" icon in `AppHeader`, so it is reachable from every page) renders `lib/faq.ts`: add a question by adding an
+  entry there (category from `FAQ_CATEGORIES`, a stable `id` used as `/ayuda#id` anchor) — the page needs no change.
 - Route names are in Spanish (e.g. `despensa` = pantry, `historial` = history, `perfil` = profile,
   `recuperar` = recover). Follow this convention for new routes.
 
