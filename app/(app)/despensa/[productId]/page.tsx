@@ -17,10 +17,11 @@ export default async function EditPantryItemPage({
   const { productId } = await params;
   const { supabase, homeId } = await getCurrentUserAndHome();
 
-  const { data: pantryData } = await supabase.rpc("get_home_pantry", { p_home_id: homeId });
-  const item = ((pantryData ?? []) as HomePantryItem[]).find(
-    (p) => p.canonical_product_id === productId
-  );
+  const { data: pantryItem } = await supabase
+    .rpc("get_home_pantry", { p_home_id: homeId })
+    .eq("canonical_product_id", productId)
+    .maybeSingle();
+  const item = pantryItem as HomePantryItem | null;
 
   if (!item) {
     notFound();

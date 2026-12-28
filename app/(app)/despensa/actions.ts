@@ -33,10 +33,11 @@ export async function updatePantryItem(
     return { error: parsed.error };
   }
 
-  const { data: pantryData } = await supabase.rpc("get_home_pantry", { p_home_id: homeId });
-  const item = ((pantryData ?? []) as HomePantryItem[]).find(
-    (p) => p.canonical_product_id === canonicalProductId
-  );
+  const { data: pantryItem } = await supabase
+    .rpc("get_home_pantry", { p_home_id: homeId })
+    .eq("canonical_product_id", canonicalProductId)
+    .maybeSingle();
+  const item = pantryItem as HomePantryItem | null;
   if (!item) {
     return { error: "Artículo no encontrado en esta despensa." };
   }

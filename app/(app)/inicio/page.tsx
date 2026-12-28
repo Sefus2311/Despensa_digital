@@ -12,10 +12,10 @@ export default async function InicioPage() {
   // curso -- solo el total, para la vista previa de la tarjeta.
   const { start: monthStart, end: monthEnd } = getMonthBoundaries(new Date());
 
-  // Consultas independientes: a la vez, para esperar solo a la más lenta.
+  // Consultas independientes: a la vez, para esperar solo a la más lenta. La
+  // despensa no se consulta aquí: solo al elegir una categoría en /despensa.
   const [
     { data: monthRows },
-    { count: pantryCount },
     { count: shoppingListPendingCount },
     { data: invitations },
   ] = await Promise.all([
@@ -26,11 +26,7 @@ export default async function InicioPage() {
       .eq("status", "reviewed")
       .gte("purchase_date", monthStart)
       .lt("purchase_date", monthEnd),
-    // Mismo criterio que /despensa: sólo cuenta productos ya validados por el
-    // intérprete (con alias aprobado), no cualquier línea de ticket. Solo el
-    // recuento -- head: true no trae filas.
-    supabase.rpc("get_home_pantry", { p_home_id: homeId }, { count: "exact", head: true }),
-    // También solo el recuento.
+    // Solo el recuento -- head: true no trae filas.
     supabase
       .from("shopping_list_items")
       .select("id", { count: "exact", head: true })
@@ -44,7 +40,6 @@ export default async function InicioPage() {
       .order("created_at", { ascending: true }),
   ]);
   const monthSpending = summarizeSpendingByStore(monthRows ?? []);
-  const productCount = pantryCount ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -76,8 +71,7 @@ export default async function InicioPage() {
         <Card>
           <h2 className="font-medium mb-1">Mi despensa</h2>
           <p className="text-[15px] text-[var(--color-muted)]">
-            {productCount ?? 0} producto{productCount === 1 ? "" : "s"}{" "}
-            registrado{productCount === 1 ? "" : "s"}.
+            Explora tu despensa por categorías.
           </p>
         </Card>
       </Link>
