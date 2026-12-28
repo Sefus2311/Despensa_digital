@@ -19,26 +19,23 @@ const ACCESS_BUTTON_CLASSES =
 
 export default async function PerfilPage() {
   const { supabase, user, homeId, homeName } = await getCurrentUserAndHome();
-  const systemRole = await getCurrentSystemRole();
+  // Consultas independientes: a la vez, para esperar solo a la más lenta.
+  const [systemRole, { data: profile }, { data: pendingInvitations }] = await Promise.all([
+    getCurrentSystemRole(),
+    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("home_invitations")
+      .select("id, invited_email")
+      .eq("home_id", homeId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+  ]);
   // Misma regla de acceso que ya exigían los enlaces de abajo -- no se
   // duplica ni se relaja: Administración sigue exigiendo admin (ver
   // app/(app)/admin/page.tsx e docs/ROLES_AND_PERMISSIONS.md), Intérprete
   // admite delegate o admin.
   const canSeeAdmin = systemRole === "admin";
   const canSeeInterpreter = systemRole === "admin" || systemRole === "delegate";
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  const { data: pendingInvitations } = await supabase
-    .from("home_invitations")
-    .select("id, invited_email")
-    .eq("home_id", homeId)
-    .eq("status", "pending")
-    .order("created_at", { ascending: true });
 
   return (
     <div className="flex flex-col gap-4">

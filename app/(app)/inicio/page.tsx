@@ -11,34 +11,39 @@ export default async function InicioPage() {
   // Mismo cálculo que Control del gasto (lib/spending.ts) para el mes en
   // curso -- solo el total, para la vista previa de la tarjeta.
   const { start: monthStart, end: monthEnd } = getMonthBoundaries(new Date());
-  const { data: monthRows } = await supabase
-    .from("receipts")
-    .select("store_key, store_name, total_amount")
-    .eq("home_id", homeId)
-    .eq("status", "reviewed")
-    .gte("purchase_date", monthStart)
-    .lt("purchase_date", monthEnd);
+
+  // Consultas independientes: a la vez, para esperar solo a la más lenta.
+  const [
+    { data: monthRows },
+    { data: pantryData },
+    { count: shoppingListPendingCount },
+    { data: invitations },
+  ] = await Promise.all([
+    supabase
+      .from("receipts")
+      .select("store_key, store_name, total_amount")
+      .eq("home_id", homeId)
+      .eq("status", "reviewed")
+      .gte("purchase_date", monthStart)
+      .lt("purchase_date", monthEnd),
+    // Mismo criterio que /despensa: sólo cuenta productos ya validados por el
+    // intérprete (con alias aprobado), no cualquier línea de ticket.
+    supabase.rpc("get_home_pantry", { p_home_id: homeId }),
+    // Solo el recuento -- head: true no trae filas.
+    supabase
+      .from("shopping_list_items")
+      .select("id", { count: "exact", head: true })
+      .eq("home_id", homeId)
+      .eq("is_checked", false),
+    supabase
+      .from("home_invitations")
+      .select("id, home_name")
+      .eq("invited_email", (user.email ?? "").toLowerCase())
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+  ]);
   const monthSpending = summarizeSpendingByStore(monthRows ?? []);
-
-  // Mismo criterio que /despensa: sólo cuenta productos ya validados por el
-  // intérprete (con alias aprobado), no cualquier línea de ticket.
-  const { data: pantryData } = await supabase.rpc("get_home_pantry", { p_home_id: homeId });
   const productCount = pantryData?.length ?? 0;
-
-  // Solo el recuento -- head: true no trae filas, igual que el resto de
-  // consultas de Inicio, pensadas para ser ligeras.
-  const { count: shoppingListPendingCount } = await supabase
-    .from("shopping_list_items")
-    .select("id", { count: "exact", head: true })
-    .eq("home_id", homeId)
-    .eq("is_checked", false);
-
-  const { data: invitations } = await supabase
-    .from("home_invitations")
-    .select("id, home_name")
-    .eq("invited_email", (user.email ?? "").toLowerCase())
-    .eq("status", "pending")
-    .order("created_at", { ascending: true });
 
   return (
     <div className="flex flex-col gap-4">

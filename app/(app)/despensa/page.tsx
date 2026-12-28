@@ -17,23 +17,20 @@ export default async function DespensaPage({
   const { categoria } = await searchParams;
   const selectedCategory = categoria ? categoryFromSlug(categoria) : null;
 
-  const [{ data: pantryData }, { data: pendingCountData }] = await Promise.all([
-    supabase.rpc("get_home_pantry", { p_home_id: homeId }),
-    supabase.rpc("count_home_pending_interpretation", { p_home_id: homeId }),
-  ]);
-
-  // Más reciente arriba, más antiguo abajo; sin fecha de compra al final
-  // (fechas ISO yyyy-mm-dd: la comparación de cadenas ya es cronológica).
-  const products = ((pantryData ?? []) as HomePantryItem[]).sort((a, b) => {
-    if (!a.purchase_date && !b.purchase_date) return 0;
-    if (!a.purchase_date) return 1;
-    if (!b.purchase_date) return -1;
-    return b.purchase_date.localeCompare(a.purchase_date);
-  });
-  const pendingCount = (pendingCountData as number | null) ?? 0;
-
+  // Cada vista pide solo lo que muestra: la categoría, sus productos; la
+  // portada, el recuento de pendientes del aviso.
   if (selectedCategory) {
-    const categoryProducts = products.filter((p) => p.category === selectedCategory);
+    const { data: pantryData } = await supabase.rpc("get_home_pantry", { p_home_id: homeId });
+    // Más reciente arriba, más antiguo abajo; sin fecha de compra al final
+    // (fechas ISO yyyy-mm-dd: la comparación de cadenas ya es cronológica).
+    const categoryProducts = ((pantryData ?? []) as HomePantryItem[])
+      .filter((p) => p.category === selectedCategory)
+      .sort((a, b) => {
+        if (!a.purchase_date && !b.purchase_date) return 0;
+        if (!a.purchase_date) return 1;
+        if (!b.purchase_date) return -1;
+        return b.purchase_date.localeCompare(a.purchase_date);
+      });
     return (
       <div className="flex flex-col gap-4">
         <header className="flex flex-col gap-1">
@@ -92,6 +89,11 @@ export default async function DespensaPage({
       </div>
     );
   }
+
+  const { data: pendingCountData } = await supabase.rpc("count_home_pending_interpretation", {
+    p_home_id: homeId,
+  });
+  const pendingCount = (pendingCountData as number | null) ?? 0;
 
   return (
     <div className="flex flex-col gap-4">

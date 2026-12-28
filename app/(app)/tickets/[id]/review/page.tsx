@@ -13,25 +13,28 @@ export default async function ReviewTicketPage({
   const { id } = await params;
   const { supabase, homeId } = await getCurrentUserAndHome();
 
-  const { data: receipt } = await supabase
-    .from("receipts")
-    .select("id, store_name, purchase_date, total_amount, image_path, status")
-    .eq("id", id)
-    .eq("home_id", homeId)
-    .maybeSingle();
+  // Ticket y líneas a la vez. Si el ticket no es de la Casa activa se descarta
+  // todo con notFound(); las líneas las protege además su propia RLS.
+  const [{ data: receipt }, { data: items }] = await Promise.all([
+    supabase
+      .from("receipts")
+      .select("id, store_name, purchase_date, total_amount, image_path, status")
+      .eq("id", id)
+      .eq("home_id", homeId)
+      .maybeSingle(),
+    supabase
+      .from("receipt_items")
+      .select(
+        "id, raw_name, quantity, unit, unit_price, total_price, product_name, category, brand, commercial_name, units_per_pack, inventory_quantity, confidence, review_required, notes, is_inventory_item"
+      )
+      .eq("receipt_id", id)
+      .order("line_number", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: true }),
+  ]);
 
   if (!receipt) {
     notFound();
   }
-
-  const { data: items } = await supabase
-    .from("receipt_items")
-    .select(
-      "id, raw_name, quantity, unit, unit_price, total_price, product_name, category, brand, commercial_name, units_per_pack, inventory_quantity, confidence, review_required, notes, is_inventory_item"
-    )
-    .eq("receipt_id", id)
-    .order("line_number", { ascending: true, nullsFirst: false })
-    .order("created_at", { ascending: true });
 
   // Los tickets importados por JSON no tienen imagen (image_path null).
   const imageUrl = receipt.image_path ? await getReceiptImageUrl(receipt.image_path) : null;
