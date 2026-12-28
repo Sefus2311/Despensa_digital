@@ -15,7 +15,7 @@ export default async function InicioPage() {
   // Consultas independientes: a la vez, para esperar solo a la más lenta.
   const [
     { data: monthRows },
-    { data: pantryData },
+    { count: pantryCount },
     { count: shoppingListPendingCount },
     { data: invitations },
   ] = await Promise.all([
@@ -27,9 +27,10 @@ export default async function InicioPage() {
       .gte("purchase_date", monthStart)
       .lt("purchase_date", monthEnd),
     // Mismo criterio que /despensa: sólo cuenta productos ya validados por el
-    // intérprete (con alias aprobado), no cualquier línea de ticket.
-    supabase.rpc("get_home_pantry", { p_home_id: homeId }),
-    // Solo el recuento -- head: true no trae filas.
+    // intérprete (con alias aprobado), no cualquier línea de ticket. Solo el
+    // recuento -- head: true no trae filas.
+    supabase.rpc("get_home_pantry", { p_home_id: homeId }, { count: "exact", head: true }),
+    // También solo el recuento.
     supabase
       .from("shopping_list_items")
       .select("id", { count: "exact", head: true })
@@ -43,7 +44,7 @@ export default async function InicioPage() {
       .order("created_at", { ascending: true }),
   ]);
   const monthSpending = summarizeSpendingByStore(monthRows ?? []);
-  const productCount = pantryData?.length ?? 0;
+  const productCount = pantryCount ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
