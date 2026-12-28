@@ -80,6 +80,8 @@ export interface ReceiptItem {
   id: string;
   receipt_id: string;
   raw_name: string;
+  /** Columna generada (0029): no se envía en insert/update. */
+  normalized_raw_name: string;
   product_id: string | null;
   quantity: number;
   unit: string | null;
@@ -206,6 +208,8 @@ export interface RetailerProduct {
 export interface ProductAlias {
   id: string;
   retailer: string;
+  /** Columna generada (0029): no se envía en insert/update. */
+  retailer_key: string;
   raw_name: string;
   normalized_raw_name: string;
   retailer_product_id: string;
