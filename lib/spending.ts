@@ -236,6 +236,20 @@ export function summarizeSpendingByStore(
 // Control del gasto: gráfica del gasto por mes.
 // ----------------------------------------------------------------------------
 
+/**
+ * Primer día que tiene en cuenta Control del gasto (YYYY-MM-DD, primero de mes).
+ * Septiembre de 2026 fue el primer mes de uso de la app y quedó incompleto: no
+ * sale en la gráfica, la tabla, la media ni la navegación de /gasto. Los tickets
+ * anteriores se conservan y siguen en Historial.
+ */
+export const SPENDING_START_DATE = "2026-10-01";
+
+/** El mes pedido, o el primero de Control del gasto si es anterior (p. ej. ?mes=2026-09 escrito a mano). */
+export function clampToSpendingStart(month: Date): Date {
+  const first = monthOf(SPENDING_START_DATE);
+  return month < first ? first : month;
+}
+
 /** Meses que muestra la gráfica como máximo. */
 export const SPENDING_CHART_MONTHS = 12;
 
@@ -329,4 +343,41 @@ export function averageClosedMonths(points: MonthSpendingPoint[]): number | null
   if (closed.length === 0) return null;
   const cents = closed.reduce((sum, p) => sum + toCents(p.total), 0);
   return Math.round(cents / closed.length) / 100;
+}
+
+// ----------------------------------------------------------------------------
+// Control del gasto: referencia del INE para Cataluña.
+// ----------------------------------------------------------------------------
+
+/**
+ * Gasto medio en alimentos y bebidas no alcohólicas en Cataluña, en euros por
+ * persona y AÑO (grupo 01 de la Encuesta de Presupuestos Familiares del INE).
+ * No incluye alcohol, limpieza, higiene ni restaurantes. El INE lo publica una
+ * vez al año, a finales de junio: para actualizarlo basta con cambiar este objeto.
+ * Consulta: https://www.idescat.cat/indicadors/?id=basics&n=10425&lang=es
+ */
+export const INE_FOOD_REFERENCE = {
+  region: "Cataluña",
+  year: 2025,
+  publishedOn: "25/06/2026",
+  annualPerPerson: 2339,
+} as const;
+
+/** Opciones del selector «Personas en casa»: de 1 a este número. */
+export const MAX_HOUSEHOLD_SIZE = 8;
+
+/** Valor guardado en la cookie -> personas en casa. Ausente o inválido -> 1. */
+export function parseHouseholdSize(value: string | undefined): number {
+  const size = Number(value);
+  return Number.isInteger(size) && size >= 1 && size <= MAX_HOUSEHOLD_SIZE ? size : 1;
+}
+
+/** Cookie (por navegador y Casa) con las personas en casa elegidas en la gráfica de /gasto. */
+export function householdSizeCookieName(homeId: string): string {
+  return `household_size_${homeId}`;
+}
+
+/** Referencia mensual del INE para `householdSize` personas: importe por persona (a céntimos) × personas. */
+export function ineMonthlyReference(householdSize: number): number {
+  return (toCents(INE_FOOD_REFERENCE.annualPerPerson / 12) * householdSize) / 100;
 }

@@ -2,8 +2,15 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Select } from "@/components/ui/Select";
 import { formatCurrency } from "@/lib/format";
-import type { MonthSpendingPoint } from "@/lib/spending";
+import {
+  householdSizeCookieName,
+  INE_FOOD_REFERENCE,
+  ineMonthlyReference,
+  MAX_HOUSEHOLD_SIZE,
+  type MonthSpendingPoint,
+} from "@/lib/spending";
 
 const HEIGHT = 190;
 const PAD = { top: 24, right: 4, bottom: 34, left: 40 };
@@ -38,19 +45,33 @@ function barPath(x: number, baseline: number, width: number, height: number): st
   return `M${x},${baseline} V${top + r} Q${x},${top} ${x + r},${top} H${x + width - r} Q${x + width},${top} ${x + width},${top + r} V${baseline} Z`;
 }
 
+function peopleLabel(size: number): string {
+  return `${size} ${size === 1 ? "persona" : "personas"}`;
+}
+
+/** Se guarda en una cookie (un año) para que el servidor ya pinte la línea correcta al volver. */
+function saveHouseholdSize(homeId: string, size: number) {
+  document.cookie = `${householdSizeCookieName(homeId)}=${size}; path=/; max-age=31536000; samesite=lax`;
+}
+
 // Gráfica del gasto por mes de «Control del gasto». Barras en SVG propio (sin
 // librería) que se redibujan al ancho disponible: en pantallas estrechas los
 // meses se abrevian a una letra. Tocar una barra navega a ese mes (?mes=),
 // igual que las flechas del MonthNavigator. El mes en curso va rayado y no
-// cuenta para la media (la calcula la página con averageClosedMonths).
+// cuenta para la media (la calcula la página con averageClosedMonths). La línea
+// azul de trazos es la referencia del INE para las personas en casa elegidas.
 export function SpendingChart({
   points,
   selectedMonth,
   average,
+  homeId,
+  initialHouseholdSize,
 }: {
   points: MonthSpendingPoint[];
   selectedMonth: string;
   average: number | null;
+  homeId: string;
+  initialHouseholdSize: number;
 }) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -58,6 +79,8 @@ export function SpendingChart({
   const [width, setWidth] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
+  const [householdSize, setHouseholdSize] = useState(initialHouseholdSize);
+  const reference = ineMonthlyReference(householdSize);
   const patternId = useId();
 
   useLayoutEffect(() => {
@@ -92,7 +115,7 @@ export function SpendingChart({
   const barW = Math.max(6, Math.min(28, slot * 0.62));
   const shortLabels = slot >= 26;
 
-  const max = Math.max(...points.map((p) => p.total), average ?? 0);
+  const max = Math.max(...points.map((p) => p.total), average ?? 0, reference);
   const step = max > 0 ? niceStep(max, 3) : 1;
   const top = Math.max(step, Math.ceil(max / step) * step);
   const y = (v: number) => PAD.top + innerH - (v / top) * innerH;
@@ -241,6 +264,17 @@ export function SpendingChart({
               />
             )}
 
+            <line
+              x1={PAD.left}
+              x2={width - PAD.right}
+              y1={y(reference)}
+              y2={y(reference)}
+              stroke="var(--color-chart-reference)"
+              strokeWidth={3}
+              strokeDasharray="10 6"
+              pointerEvents="none"
+            />
+
             {selected && (
               <g pointerEvents="none" aria-hidden="true">
                 <rect
@@ -273,6 +307,34 @@ export function SpendingChart({
             {formatCurrency(hoveredPoint.total)} · {hoveredPoint.tickets} ticket{hoveredPoint.tickets === 1 ? "" : "s"}
           </div>
         )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <p className="flex items-center gap-2 text-[13px] tabular-nums">
+          <svg width={26} height={4} aria-hidden="true" className="shrink-0">
+            <line x1={0} x2={26} y1={2} y2={2} stroke="var(--color-chart-reference)" strokeWidth={3} strokeDasharray="10 6" />
+          </svg>
+          <span aria-live="polite">
+            Media INE {INE_FOOD_REFERENCE.region}, {peopleLabel(householdSize)}:{" "}
+            <b className="font-semibold">{formatCurrency(reference)}</b> al mes
+          </span>
+        </p>
+        <Select
+          label="Personas en casa"
+          value={householdSize}
+          onChange={(e) => {
+            const size = Number(e.target.value);
+            setHouseholdSize(size);
+            saveHouseholdSize(homeId, size);
+          }}
+          helpText={`${formatCurrency(ineMonthlyReference(1))} por persona y mes en alimentos y bebidas no alcohólicas. INE, Encuesta de Presupuestos Familiares ${INE_FOOD_REFERENCE.year} (publicada el ${INE_FOOD_REFERENCE.publishedOn}).`}
+        >
+          {Array.from({ length: MAX_HOUSEHOLD_SIZE }, (_, i) => i + 1).map((size) => (
+            <option key={size} value={size}>
+              {peopleLabel(size)}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--color-muted)]">

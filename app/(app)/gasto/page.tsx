@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Card } from "@/components/Card";
 import { MonthNavigator } from "@/components/MonthNavigator";
 import { SpendingChart } from "@/components/SpendingChart";
@@ -7,13 +8,17 @@ import {
   averageClosedMonths,
   canGoToNextMonth,
   canGoToPreviousMonth,
+  clampToSpendingStart,
   formatMonthLabel,
   formatMonthParam,
   getMonthBoundaries,
   getSpendingChartMonths,
   getSpendingChartRange,
+  householdSizeCookieName,
+  parseHouseholdSize,
   parseMonthParam,
   shiftMonth,
+  SPENDING_START_DATE,
   summarizeSpendingByMonth,
   summarizeSpendingByStore,
 } from "@/lib/spending";
@@ -33,7 +38,7 @@ export default async function GastoPage({
   const params = await searchParams;
   const today = new Date();
 
-  const selectedMonth = parseMonthParam(params.mes, today);
+  const selectedMonth = clampToSpendingStart(parseMonthParam(params.mes, today));
   const { start, end } = getMonthBoundaries(selectedMonth);
   const chartRange = getSpendingChartRange(selectedMonth, today);
 
@@ -48,13 +53,14 @@ export default async function GastoPage({
     // Proyección mínima (1 columna, 1 fila) solo para saber hasta qué mes se
     // puede retroceder -- mismo criterio que earliest_purchase_date de
     // get_home_spending_summary (Historial), sin duplicar esa función solo
-    // para leer una fecha.
+    // para leer una fecha. Desde SPENDING_START_DATE: los meses anteriores no
+    // salen en esta página (sí en Historial).
     supabase
       .from("receipts")
       .select("purchase_date")
       .eq("home_id", homeId)
       .eq("status", "reviewed")
-      .not("purchase_date", "is", null)
+      .gte("purchase_date", SPENDING_START_DATE)
       .order("purchase_date", { ascending: true })
       .limit(1)
       .maybeSingle(),
@@ -76,6 +82,7 @@ export default async function GastoPage({
     today
   );
   const chartAverage = averageClosedMonths(chartPoints);
+  const householdSize = parseHouseholdSize((await cookies()).get(householdSizeCookieName(homeId))?.value);
 
   function buildHref(month: Date) {
     return `/gasto?mes=${formatMonthParam(month)}`;
@@ -118,6 +125,9 @@ export default async function GastoPage({
             )}
           </div>
           <SpendingChart
+            key={homeId}
+            homeId={homeId}
+            initialHouseholdSize={householdSize}
             points={chartPoints}
             selectedMonth={formatMonthParam(selectedMonth)}
             average={chartAverage}

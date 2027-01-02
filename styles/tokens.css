@@ -52,6 +52,8 @@
   --color-chart-bar: #8aae5c;
   --color-chart-bar-selected: var(--color-primary);
   --color-chart-grid: #e8ece4;
+  /* Línea de referencia del INE: azul, para no confundirla con las barras. */
+  --color-chart-reference: #1d5fd1;
 
   /* Estado (avisos de caducidad, confirmaciones, errores de formulario).
      --color-success reutiliza el verde principal a propósito: un solo
@@ -127,5 +129,6 @@
     --color-chart-bar: #4a6e22;
     --color-chart-bar-selected: #78a345;
     --color-chart-grid: #232323;
+    --color-chart-reference: #6ea8ff;
   }
 }

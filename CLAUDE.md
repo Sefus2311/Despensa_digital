@@ -170,7 +170,11 @@ hand-written SVG, no chart library, redrawn to the available width): up to 12 mo
 (`getSpendingChartMonths`/`getSpendingChartRange`, never before the first `reviewed` receipt), summed per month in
 cents (`summarizeSpendingByMonth`) with the same filter as the month total, so a bar always equals its "Gasto del
 mes". Tapping a bar navigates to `?mes=`; the current month is hatched and excluded from the dashed average line
-(`averageClosedMonths`). Bar colors are the `--color-chart-*` tokens in `styles/tokens.css` (validated light/dark).
+(`averageClosedMonths`). `/gasto` starts at `SPENDING_START_DATE` (2026-10-01; 2026-09, the first month of use, is
+incomplete): earlier months are left out of its chart, table, average and month navigation, but stay in `/historial`.
+The thick blue dashed line is the INE average for Catalonia (`INE_FOOD_REFERENCE` in `lib/spending.ts`, food and
+non-alcoholic drinks per person and **year**; update it each June) times the "Personas en casa" selector under the
+chart, stored in a per-browser, per-Casa cookie (`householdSizeCookieName`), not in the DB. Bar colors are the `--color-chart-*` tokens in `styles/tokens.css` (validated light/dark).
 
 ### Importación de tickets por JSON (`receipt_interpretation_v1`)
 Botón **Importar JSON** en `/tickets/new` (`components/tickets/ImportJsonButton.tsx`): lee el fichero en el

@@ -20,9 +20,13 @@ import {
   STORE_FILTER_UNIDENTIFIED,
   summarizeSpendingByStore,
   averageClosedMonths,
+  clampToSpendingStart,
   getSpendingChartMonths,
   getSpendingChartRange,
   summarizeSpendingByMonth,
+  ineMonthlyReference,
+  MAX_HOUSEHOLD_SIZE,
+  parseHouseholdSize,
 } from "./spending";
 
 // Usamos siempre el constructor Date(year, monthIndex, day) en vez de un
@@ -252,6 +256,14 @@ describe("summarizeSpendingByStore", () => {
   });
 });
 
+describe("clampToSpendingStart", () => {
+  it("Control del gasto empieza en octubre de 2026 (septiembre quedó incompleto)", () => {
+    expect(clampToSpendingStart(new Date(2026, 8, 1))).toEqual(new Date(2026, 9, 1));
+    expect(clampToSpendingStart(new Date(2026, 9, 1))).toEqual(new Date(2026, 9, 1));
+    expect(clampToSpendingStart(new Date(2027, 0, 1))).toEqual(new Date(2027, 0, 1));
+  });
+});
+
 describe("getSpendingChartMonths", () => {
   const today = new Date(2026, 11, 5); // 5 de diciembre de 2026
   const labels = (months: Date[]) => months.map(formatMonthParam);
@@ -330,5 +342,19 @@ describe("summarizeSpendingByMonth / averageClosedMonths", () => {
 
   it("sin meses cerrados no hay media", () => {
     expect(averageClosedMonths([{ month: "2026-12", total: 10, tickets: 1, isCurrent: true }])).toBeNull();
+  });
+});
+
+describe("referencia del INE", () => {
+  it("multiplica el importe mensual por persona por las personas en casa", () => {
+    expect(ineMonthlyReference(1)).toBe(194.92);
+    expect(ineMonthlyReference(3)).toBe(584.76);
+  });
+
+  it("un número de personas ausente o inválido equivale a 1", () => {
+    expect(parseHouseholdSize("4")).toBe(4);
+    for (const value of [undefined, "", "0", "-2", "2.5", "abc", String(MAX_HOUSEHOLD_SIZE + 1)]) {
+      expect(parseHouseholdSize(value)).toBe(1);
+    }
   });
 });
